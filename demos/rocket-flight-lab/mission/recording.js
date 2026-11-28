@@ -1,106 +1,144 @@
 const required = ['time_s', 'altitude_m', 'vertical_velocity_m_s'];
 const optional = { m: 'mass_kg', a: 'net_acceleration_m_s2', q: 'dynamic_pressure_Pa', phase: 'phase' };
-export function parseRecording(text) {
-  // CSV quoting supports doubled quotes, embedded commas, and CRLF.
-  const table = [];
-  let row = [],
+const coordinates = ['latitude_deg', 'longitude_deg', 'ellipsoid_height_m'];
+
+// Consume the text a record at a time. Completed batches are yield points for the browser importer.
+function* recordingBatches(text) {
+  const rows = [];
+  let indexes,
+    columnCount,
+    optionalColumns,
+    georeferenced = false;
+  let cells = [],
     field = '',
     quoted = false,
-    closed = false;
-  const pushRow = () => {
-    row.push(field);
-    if (row.some((cell) => cell.trim() !== '')) table.push(row);
-    row = [];
+    closed = false,
+    recordNumber = 0;
+  let minimumInterval = Infinity,
+    previous = -Infinity,
+    origin;
+
+  function consumeRecord() {
+    cells.push(field);
     field = '';
     closed = false;
-  };
-  const content = text.replace(/^\uFEFF/, '');
-  for (let i = 0; i < content.length; i++) {
-    const c = content[i];
-    if (quoted) {
-      if (c === '"') {
-        if (content[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          quoted = false;
-          closed = true;
-        }
-      } else field += c;
-      continue;
+    if (cells.length === 1 && !cells[0].trim()) {
+      cells = [];
+      return;
     }
-    if (c === ',') {
-      row.push(field);
+    recordNumber++;
+    if (!indexes) {
+      const header = cells.map((name) => name.trim());
+      columnCount = header.length;
+      if (new Set(header).size !== columnCount) throw Error('Each CSV column must have a unique name.');
+      indexes = new Map(header.map((name, i) => [name, i]));
+      for (const name of required)
+        if (!indexes.has(name)) throw Error('Missing required column ' + name + '.');
+      optionalColumns = Object.entries(optional).filter(([, name]) => indexes.has(name));
+      georeferenced = coordinates.every((name) => indexes.has(name));
+      if (!georeferenced && coordinates.some((name) => indexes.has(name)))
+        throw Error(
+          'Geographic tracks require latitude_deg, longitude_deg, and ellipsoid_height_m together.',
+        );
+    } else {
+      if (cells.length !== columnCount)
+        throw Error('Row ' + recordNumber + ' has the wrong number of columns.');
+      const number = (name) => {
+        const value = cells[indexes.get(name)].trim();
+        const parsed = Number(value);
+        if (!value || !Number.isFinite(parsed))
+          throw Error('Row ' + recordNumber + ' has an invalid ' + name + '.');
+        return parsed;
+      };
+      const sourceTime = number('time_s');
+      if (sourceTime <= previous) throw Error('Time must increase on row ' + recordNumber + '.');
+      minimumInterval = Math.min(minimumInterval, sourceTime - previous);
+      previous = sourceTime;
+      origin ??= sourceTime;
+      const t = sourceTime - origin;
+      if (!Number.isFinite(t) || (rows.length && t <= rows[rows.length - 1].t))
+        throw Error('The sample times exceed the precision of the replay clock.');
+      const entry = { t, sourceTime, h: number('altitude_m'), v: number('vertical_velocity_m_s') };
+      if (Math.max(Math.abs(entry.h), Math.abs(entry.v)) > 1e100)
+        throw Error('Channel values exceed the supported chart range.');
+      for (const [key, name] of optionalColumns) {
+        if (cells[indexes.get(name)].trim())
+          entry[key] = key === 'phase' ? cells[indexes.get(name)] : number(name);
+      }
+      if (georeferenced) {
+        entry.lat = number(coordinates[0]);
+        entry.lon = number(coordinates[1]);
+        entry.geoHeight = number(coordinates[2]);
+        if (
+          Math.abs(entry.lat) > 90 ||
+          Math.abs(entry.lon) > 180 ||
+          entry.geoHeight <= -6356752 ||
+          entry.geoHeight > 1e8
+        )
+          throw Error('Row ' + recordNumber + ' is outside the supported Earth coordinate range.');
+      }
+      rows.push(entry);
+    }
+    cells = [];
+  }
+
+  let nextYield = 65536;
+  for (let i = text.charCodeAt(0) === 0xfeff ? 1 : 0; i < text.length; i++) {
+    if (i >= nextYield) {
+      nextYield = i + 65536;
+      yield;
+    }
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = false;
+        closed = true;
+      }
+    } else if (c === ',') {
+      cells.push(field);
       field = '';
       closed = false;
     } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && content[i + 1] === '\n') i++;
-      pushRow();
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      consumeRecord();
     } else if (c === '"' && !field && !closed) quoted = true;
     else if (closed || c === '"') throw Error('Malformed CSV quotation.');
     else field += c;
   }
   if (quoted) throw Error('The CSV ends inside a quoted field.');
-  pushRow();
-  const header = (table.shift() || []).map((s) => s.trim());
-  if (new Set(header).size !== header.length) throw Error('Each CSV column must have a unique name.');
-  for (const name of required)
-    if (!header.includes(name)) throw Error('Missing required column ' + name + '.');
-  if (table.length < 2) throw Error('A recording needs at least two samples.');
-  const indexes = Object.fromEntries(header.map((name, i) => [name, i]));
-  const geo = ['latitude_deg', 'longitude_deg', 'ellipsoid_height_m'];
-  const georeferenced = geo.every((name) => name in indexes);
-  if (!georeferenced && geo.some((name) => name in indexes))
-    throw Error(
-      'Geographic tracks require latitude_deg, longitude_deg, and ellipsoid_height_m together.',
-    );
-  let last = -Infinity;
-  const vals = table.map((cells, i) => {
-    const n = i + 2;
-    if (cells.length !== header.length) throw Error('Row ' + n + ' has the wrong number of columns.');
-    const number = (name) => {
-      const value = cells[indexes[name]].trim();
-      if (!value || !Number.isFinite(Number(value)))
-        throw Error('Row ' + n + ' has an invalid ' + name + '.');
-      return Number(value);
-    };
-    const t = number('time_s');
-    if (t <= last) throw Error('Time must increase on row ' + n + '.');
-    last = t;
-    const entry = { t, sourceTime: t, h: number('altitude_m'), v: number('vertical_velocity_m_s') };
-    for (const [key, name] of Object.entries(optional))
-      if (name in indexes && cells[indexes[name]].trim() !== '')
-        entry[key] = key === 'phase' ? cells[indexes[name]] : number(name);
-    if (georeferenced) {
-      entry.lat = number(geo[0]);
-      entry.lon = number(geo[1]);
-      entry.geoHeight = number(geo[2]);
-      if (
-        Math.abs(entry.lat) > 90 ||
-        Math.abs(entry.lon) > 180 ||
-        entry.geoHeight <= -6356752 ||
-        entry.geoHeight > 1e8
-      )
-        throw Error('Row ' + n + ' is outside the supported Earth coordinate range.');
-    }
-    return entry;
-  });
-  const origin = vals[0].t;
-  for (const r of vals) r.t -= origin;
-  if (!Number.isFinite(vals.at(-1).t))
-    throw Error('The recording duration exceeds the supported numeric range.');
-  for (const key of ['h', 'v']) {
-    let low = 0,
-      high = 0;
-    for (const r of vals) {
-      low = Math.min(low, r[key]);
-      high = Math.max(high, r[key]);
-    }
-    if (!Number.isFinite(high - low) || Math.max(Math.abs(low), high) > 1e100)
-      throw Error('Channel values exceed the supported chart range.');
-  }
-  return { rows: vals, flying: false, georeferenced };
+  consumeRecord();
+  if (rows.length < 2) throw Error('A recording needs at least two samples.');
+  return { rows, flying: false, georeferenced, minimumInterval };
 }
+
+export function parseRecording(text) {
+  const batches = recordingBatches(text);
+  let result;
+  do {
+    result = batches.next();
+  } while (!result.done);
+  return result.value;
+}
+
+export async function parseRecordingAsync(text, isCurrent) {
+  const batches = recordingBatches(text);
+  let deadline = performance.now() + 8;
+  while (isCurrent()) {
+    const result = batches.next();
+    if (result.done) return result.value;
+    if (performance.now() >= deadline) {
+      if (globalThis.scheduler?.yield) await scheduler.yield();
+      else await new Promise((resolve) => setTimeout(resolve, 0));
+      deadline = performance.now() + 8;
+    }
+  }
+  return null;
+}
+
 export async function savedRecording(action, value) {
   const db = await new Promise((resolve, reject) => {
     const req = indexedDB.open('rocket-flight-lab', 1);

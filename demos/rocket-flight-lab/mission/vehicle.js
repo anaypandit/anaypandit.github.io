@@ -1,27 +1,36 @@
 import * as T from '../vendor/three.module.min.js';
 
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { vehicleFinishes } from './vehicle-materials.js';
 
 // Batch rigid surfaces by material. Hinges and independently articulated groups stay movable.
-function batchRigidParts(parent) {
-  for (const child of [...parent.children]) if (child.isGroup) batchRigidParts(child);
+function batchRigidParts(parent, articulated = new Set()) {
   const batches = new Map();
-  for (const child of parent.children) {
-    if (!child.isMesh || child.isInstancedMesh || child.material.transparent) continue;
-    if (!batches.has(child.material)) batches.set(child.material, []);
-    batches.get(child.material).push(child);
+  function collect(group, transform) {
+    for (const part of group.children) {
+      if (articulated.has(part)) {
+        batchRigidParts(part, articulated);
+        continue;
+      }
+      part.updateMatrix();
+      const local = new T.Matrix4().multiplyMatrices(transform, part.matrix);
+      if (part.isGroup) collect(part, local);
+      if (!part.isMesh || part.isInstancedMesh || part.material.transparent) continue;
+      if (!batches.has(part.material)) batches.set(part.material, []);
+      batches.get(part.material).push({ part, local });
+    }
   }
+  collect(parent, new T.Matrix4());
   for (const [material, parts] of batches) {
     if (parts.length < 2) continue;
-    const surfaces = parts.map((part) => {
-      part.updateMatrix();
-      return part.geometry.clone().applyMatrix4(part.matrix);
-    });
+    const surfaces = parts.map(({ part, local }) => part.geometry.clone().applyMatrix4(local));
     const combined = mergeGeometries(surfaces);
     if (combined) {
-      parent.remove(...parts);
+      for (const { part } of parts) {
+        part.removeFromParent();
+        part.geometry.dispose();
+      }
       parent.add(new T.Mesh(combined, material));
-      parts.forEach((p) => p.geometry.dispose());
     }
     surfaces.forEach((surface) => surface.dispose());
   }
@@ -36,7 +45,9 @@ const white = paint(0xe1e0d8),
 const black = paint(0x24282c, 0.32, 0.65),
   copper = paint(0xb77751, 0.57, 0.38),
   orange = paint(0xde6c3c),
-  gold = paint(0xbd974d, 0.6, 0.37);
+  lining = paint(0x847d69, 0.16, 0.82),
+  titanium = paint(0x909495, 0.56, 0.44),
+  glass = paint(0x253c50, 0.56, 0.22);
 function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
   const m = new T.Mesh(geometry, material);
   m.position.set(x, y, z);
@@ -54,7 +65,25 @@ function cyl(parent, low, high, rb, rt, material, open = false) {
   );
 }
 function band(parent, height, r, material, thickness = 0.045) {
-  return cyl(parent, height, height + thickness, r, r, material);
+  // Annular trim keeps the opening visible when looking into a separated stage.
+  const inner = r - Math.min(0.018, r * 0.055);
+  const profile = [
+    [inner, 0],
+    [r, 0],
+    [r, thickness],
+    [inner, thickness],
+  ];
+  return mesh(
+    parent,
+    new T.LatheGeometry(
+      profile.map(([x, y]) => new T.Vector2(x, y)),
+      48,
+    ),
+    material,
+    0,
+    height,
+    0,
+  );
 }
 function box(parent, w, h, d, mat, x, y, z) {
   return mesh(parent, new T.BoxGeometry(w, h, d), mat, x, y, z);
@@ -80,53 +109,6 @@ function rivets(parent, r, rows) {
     }
   });
   parent.add(group);
-}
-function bodyPaint() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 1536;
-  const g = c.getContext('2d');
-  g.fillStyle = '#e6e4de';
-  g.fillRect(0, 0, c.width, c.height);
-  for (const y of [78, 300, 538, 840, 1100, 1442]) {
-    g.fillStyle = '#999d9b';
-    g.fillRect(0, y, 1024, 2);
-    g.fillStyle = '#faf8ee';
-    g.fillRect(0, y + 3, 1024, 2);
-    g.fillStyle = '#a2a49f';
-    for (let x = 10; x < 1024; x += 24) g.fillRect(x, y - 5, 2, 2);
-  }
-  g.fillStyle = '#db693b';
-  g.fillRect(0, 102, 1024, 36);
-  g.fillStyle = '#43494d';
-  g.fillRect(0, 145, 1024, 6);
-  for (const x of [130, 642]) {
-    g.save();
-    g.translate(x, 795);
-    g.rotate(-Math.PI / 2);
-    g.fillStyle = '#32393c';
-    g.font = 'bold 69px sans-serif';
-    g.fillText('MERIDIAN', 0, 0);
-    g.restore();
-    g.fillStyle = '#424747';
-    g.font = 'bold 23px monospace';
-    g.fillText('RFL / 02', x - 42, 948);
-    g.fillRect(x - 42, 962, 103, 4);
-    g.strokeStyle = '#696e6b';
-    g.lineWidth = 2;
-    g.strokeRect(x - 26, 1198, 64, 78);
-    g.fillStyle = '#bd693d';
-    g.fillRect(x - 24, 1200, 60, 9);
-    g.save();
-    g.translate(x + 77, 420);
-    g.fillStyle = '#474c4b';
-    for (let j = 0; j < 9; j++) g.fillRect(0, j * 6, j % 2 ? 23 : 37, 2);
-    g.restore();
-  }
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return new T.MeshStandardMaterial({ map: tex, roughness: 0.49, metalness: 0.15 });
 }
 function engine(parent, base, scale) {
   const g = new T.Group();
@@ -154,6 +136,11 @@ function engine(parent, base, scale) {
     mat,
   );
   for (const [r, y] of outline.slice(1, -1)) band(g, y, r + 0.012, copper, 0.025);
+  for (let j = 0; j < 8; j++) {
+    const y = 0.16 + j * 0.065;
+    const r = y < 0.38 ? 0.45 - ((y - 0.14) * 0.08) / 0.24 : 0.37 - ((y - 0.38) * 0.13) / 0.27;
+    band(g, y, r + 0.008, j % 3 === 0 ? copper : dark, 0.016);
+  }
   band(g, 0.012, 0.487, silver, 0.035);
   cyl(g, 0.78, 1.21, 0.16, 0.2, black);
   return g;
@@ -181,13 +168,35 @@ function makePlume(parent, y, width) {
     blending: T.AdditiveBlending,
     side: T.DoubleSide,
     uniforms: { clock: { value: 0 } },
-    vertexShader:
-      'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec2 flameUv;
+      varying vec3 viewNormal;
+      varying vec3 toEye;
+      void main() {
+        vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+        flameUv=uv;
+        viewNormal=normalMatrix*normal;
+        toEye=-mvPosition.xyz;
+        gl_Position=projectionMatrix*mvPosition;
+        #include <logdepthbuf_vertex>
+      }`,
     fragmentShader: `
-    varying vec2 vUv;uniform float clock;
-    void main(){float tip=1.-vUv.y;float f=.6+.4*sin(vUv.x*62.83+clock*17.+sin(vUv.y*45.-clock*11.));
-    vec3 c=mix(vec3(1.,.19,.035),vec3(.86,.91,1.),pow(tip,2.));float alpha=tip*(.44+.38*f);
-    gl_FragColor=vec4(c,alpha);}`,
+      #include <logdepthbuf_pars_fragment>
+      varying vec2 flameUv;
+      varying vec3 viewNormal;
+      varying vec3 toEye;
+      uniform float clock;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float along=flameUv.y;
+        float edge=abs(dot(normalize(viewNormal),normalize(toEye)));
+        float filament=.78+.22*sin(62.83*flameUv.x+clock*9.+sin(along*29.-clock*8.));
+        float opacity=(1.-smoothstep(.08,1.,along))*(.13+.62*edge)*filament;
+        vec3 color=mix(vec3(.83,.92,1.),vec3(1.,.34,.085),smoothstep(0.,.77,along));
+        gl_FragColor=vec4(color,opacity);
+      }`,
   });
   mesh(group, geo, material);
   return { group, material };
@@ -200,14 +209,29 @@ function landingLeg(parent, angle) {
   pivot.position.set(0, 3.17, 0.806);
   bearing.add(pivot);
   box(pivot, 0.25, 0.22, 0.25, silver, 0, 0, 0);
-  const end = [0, 4.02, 0.13];
-  rod(pivot, [-0.2, 0, 0], end, 0.08, dark);
-  rod(pivot, [0.2, 0, 0], end, 0.08, dark);
-  rod(pivot, [0, 0.68, -0.02], [0, 3.84, 0.12], 0.047, silver);
-  const panel = mesh(pivot, new T.CylinderGeometry(0.085, 0.23, 3.1, 4), black, 0, 1.79, 0.07);
-  panel.scale.z = 0.43;
-  box(pivot, 0.42, 0.13, 0.36, dark, ...end);
-  return pivot;
+  // At full extension the level shoe meets the recovery deck, 3 cm below the model datum.
+  const end = [0, 3.8223, 0.13];
+  const foot = new T.Group();
+  foot.position.set(...end);
+  pivot.add(foot);
+  // A separate shoe hinge lets the deployed sole rest flat on the recovery deck.
+  const shoe = mesh(foot, new T.CylinderGeometry(0.18, 0.24, 0.12, 8), dark);
+  shoe.scale.set(1.16, 1, 0.86);
+  box(foot, 0.29, 0.055, 0.19, dark, 0, 0.085, 0);
+  for (const x of [-0.1, 0.1]) box(foot, 0.034, 0.034, 0.17, dark, x, 0.12, 0);
+  const hinge = mesh(pivot, new T.CylinderGeometry(0.115, 0.115, 0.44, 12), titanium);
+  hinge.rotation.z = Math.PI / 2;
+  for (const side of [-1, 1]) {
+    const anchor = [side * 0.2, 0, 0.015],
+      middle = [side * 0.1, 2.12, 0.07];
+    rod(pivot, anchor, middle, 0.083, dark);
+    rod(pivot, middle, end, 0.05, titanium);
+    rod(pivot, [side * 0.19, 0.36, 0.008], [side * 0.132, 1.69, 0.059], 0.094, black);
+  }
+  const panel = mesh(pivot, new T.CylinderGeometry(0.077, 0.218, 2.91, 4), black, 0, 1.6, 0.074);
+  panel.scale.z = 0.54;
+  box(pivot, 0.18, 0.11, 0.06, silver, 0, 0.31, 0.181);
+  return { pivot, foot };
 }
 function gridFin(parent, angle) {
   const bearing = new T.Group();
@@ -224,41 +248,101 @@ function gridFin(parent, angle) {
   for (let i = 1; i <= 3; i++) box(pivot, w, 0.027, 0.08, silver, 0, (i * h) / 4, 0);
   return pivot;
 }
-function fairing(parent, sign) {
+function fairing(parent, sign, finish) {
   const hinge = new T.Group();
   parent.add(hinge);
   hinge.position.y = 3.9;
   const shape = [
     [0.77, 0],
-    [0.97, 0.38],
-    [0.97, 1.52],
-    [0.94, 1.87],
-    [0.82, 2.27],
-    [0.63, 2.68],
-    [0.4, 3.03],
-    [0.12, 3.39],
-    [0.005, 3.5],
+    [0.83, 0.11],
+    [0.95, 0.29],
+    [0.97, 0.41],
+    [0.97, 1.46],
+    [0.96, 1.69],
+    [0.922, 1.94],
+    [0.86, 2.17],
+    [0.78, 2.38],
+    [0.67, 2.6],
+    [0.54, 2.81],
+    [0.39, 3.01],
+    [0.23, 3.22],
+    [0.095, 3.39],
+    [0.004, 3.5],
   ];
-  const shell = white.clone();
-  shell.side = T.DoubleSide;
-  mesh(
-    hinge,
-    new T.LatheGeometry(
-      shape.map(([r, h]) => new T.Vector2(r, h)),
-      32,
-      sign > 0 ? 0 : Math.PI,
-      Math.PI,
-    ),
-    shell,
-  );
-  const rim = new T.LatheGeometry(
-    [new T.Vector2(0.966, 0.42), new T.Vector2(0.973, 0.55)],
-    32,
-    sign > 0 ? 0 : Math.PI,
+  const start = sign > 0 ? 0 : Math.PI;
+  const surface = new T.LatheGeometry(
+    shape.map(([r, h]) => new T.Vector2(r, h)),
+    36,
+    start,
     Math.PI,
   );
-  mesh(hinge, rim, orange);
+  const uv = surface.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, uv.getX(i) * 0.5 + (sign > 0 ? 0 : 0.5), surface.attributes.position.getY(i) / 3.5);
+  mesh(hinge, surface, finish);
+  const inside = shape.map(([r, h]) => new T.Vector2(Math.max(0.002, r - 0.032), h));
+  mesh(hinge, new T.LatheGeometry(inside.reverse(), 32, start, Math.PI), lining);
+  for (const [r, h] of [
+    [0.97, 0.48],
+    [0.97, 1.44],
+    [0.93, 1.88],
+    [0.78, 2.38],
+    [0.54, 2.81],
+  ]) {
+    const cross = [new T.Vector2(r - 0.052, h), new T.Vector2(r - 0.052, h + 0.038)];
+    mesh(hinge, new T.LatheGeometry(cross.reverse(), 32, start, Math.PI), silver);
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 1; i < shape.length - 1; i++) {
+      const [r0, y0] = shape[i - 1],
+        [r1, y1] = shape[i];
+      rod(
+        hinge,
+        [sign * 0.006, y0, side * (r0 - 0.017)],
+        [sign * 0.006, y1, side * (r1 - 0.017)],
+        0.018,
+        silver,
+      );
+    }
+    for (const [r, h] of [
+      [0.97, 0.72],
+      [0.97, 1.32],
+      [0.88, 2.1],
+    ]) {
+      box(hinge, 0.043, 0.105, 0.052, silver, sign * 0.026, h, side * (r - 0.029));
+    }
+  }
   return hinge;
+}
+function addPayload(upper, finishes) {
+  const payload = new T.Group();
+  payload.position.y = 4.1;
+  upper.add(payload);
+  cyl(payload, -0.16, 0.17, 0.5, 0.36, titanium);
+  band(payload, 0.11, 0.43, black, 0.065);
+  const blanket = new T.BoxGeometry(0.79, 0.99, 0.7, 8, 10, 7);
+  const vertices = blanket.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i),
+      y = vertices.getY(i),
+      z = vertices.getZ(i);
+    // Duplicate face-edge vertices receive the same relief, keeping the foil continuous.
+    const fold = 0.012 * Math.sin(x * 78 + y * 29 + z * 41) * Math.cos(29 * x - 42 * y + 57 * z);
+    vertices.setXYZ(i, x * (1 + fold), y * (1 + fold), z * (1 + fold));
+  }
+  blanket.computeVertexNormals();
+  mesh(payload, blanket, finishes.blanket, 0, 0.67, 0);
+  for (const side of [-1, 1]) {
+    box(payload, 0.052, 0.92, 0.61, titanium, side * 0.423, 0.67, 0);
+    const panel = mesh(payload, new T.PlaneGeometry(0.56, 0.84), finishes.cells, side * 0.452, 0.67, 0);
+    panel.rotation.y = (side * Math.PI) / 2;
+    box(payload, 0.06, 0.064, 0.66, dark, side * 0.421, 1.09, 0);
+    box(payload, 0.061, 0.065, 0.66, dark, side * 0.421, 0.24, 0);
+  }
+  box(payload, 0.75, 0.065, 0.64, titanium, 0, 1.19, 0);
+  mesh(payload, new T.CylinderGeometry(0.143, 0.163, 0.14, 24), black, 0.09, 1.29, -0.04);
+  mesh(payload, new T.CylinderGeometry(0.117, 0.117, 0.012, 24), glass, 0.09, 1.365, -0.04);
+  band(payload, 0.18, 0.39, copper, 0.025);
 }
 export function buildVehicle() {
   const root = new T.Group(),
@@ -267,14 +351,22 @@ export function buildVehicle() {
   root.add(booster, upper);
   // The upper-stage origin is at its lower exterior joint when assembled.
   upper.position.y = 13.6;
+  const finishes = vehicleFinishes();
   engine(booster, 0.02, 1);
   cyl(booster, 0.55, 1.53, 0.68, 0.835, dark);
-  cyl(booster, 1.53, 11.88, 0.835, 0.835, bodyPaint());
+  cyl(booster, 1.53, 11.88, 0.835, 0.835, finishes.booster);
   cyl(booster, 11.88, 13.6, 0.835, 0.77, black, true);
   cyl(booster, 11.9, 11.95, 0.825, 0.825, silver);
-  for (const y of [0.58, 0.78, 1.07, 1.48, 1.6, 4.82, 8.44, 11.78, 11.96, 13.43, 13.56])
-    band(booster, y, y >= 13.4 ? 0.777 : 0.84, y < 1.53 ? dark : silver, 0.033);
-  for (let i = 0; i < 11; i++) band(booster, 12.12 + i * 0.105, 0.829 - i * 0.0037, dark, 0.035);
+  const skirtRadius = (y) => 0.68 + ((y - 0.55) * (0.835 - 0.68)) / (1.53 - 0.55);
+  const interstageRadius = (y) => 0.835 - ((y - 11.88) * (0.835 - 0.77)) / (13.6 - 11.88);
+  for (const y of [0.58, 0.78, 1.07, 1.48, 1.6, 4.82, 8.44, 11.78, 11.96, 13.43, 13.56]) {
+    const radius = y < 1.53 ? skirtRadius(y) : y > 11.88 ? interstageRadius(y) : 0.835;
+    band(booster, y, radius + 0.008, y < 1.53 ? dark : silver, 0.028);
+  }
+  for (let i = 0; i < 11; i++) {
+    const y = 12.12 + i * 0.105;
+    band(booster, y, interstageRadius(y) + 0.006, dark, 0.031);
+  }
   rivets(booster, 0.837, [1.63, 4.86, 11.79]);
   for (const a of [1.59, 4.76]) {
     const rail = new T.Group();
@@ -290,26 +382,21 @@ export function buildVehicle() {
     fins.push(gridFin(booster, (i * Math.PI) / 2));
   }
   engine(upper, -1.11, 0.92);
-  cyl(upper, -0.06, 3.9, 0.76, 0.76, white);
+  cyl(upper, -0.06, 3.9, 0.76, 0.76, finishes.upper);
   band(upper, 0.01, 0.768, silver, 0.09);
   band(upper, 0.2, 0.766, dark, 0.1);
   band(upper, 2.8, 0.77, orange, 0.2);
   band(upper, 3.85, 0.77, silver, 0.09);
   rivets(upper, 0.76, [0.35, 3.62]);
-  const halves = [fairing(upper, -1), fairing(upper, 1)];
-  const payload = new T.Group();
-  payload.position.y = 4.1;
-  upper.add(payload);
-  cyl(payload, -0.1, 0.18, 0.46, 0.4, silver);
-  box(payload, 0.81, 0.99, 0.72, gold, 0, 0.65, 0);
-  for (const side of [-1, 1]) {
-    box(payload, 0.04, 0.86, 0.62, black, side * 0.42, 0.68, 0);
-    box(payload, 0.58, 0.04, 0.51, silver, 0, 1.17, 0);
-  }
+  const halves = [fairing(upper, -1, finishes.fairing), fairing(upper, 1, finishes.fairing)];
+  addPayload(upper, finishes);
   const lowerFlame = makePlume(booster, 0.02, 0.62),
     upperFlame = makePlume(upper, -1.1, 0.54);
   function articulate({ leg = 0, fin = 0, cover = 0, boosterFire = 0, upperFire = 0, time = 0 }) {
-    legs.forEach((p) => (p.rotation.x = 0.03 + 2.47 * leg));
+    for (const { pivot, foot } of legs) {
+      pivot.rotation.x = 0.03 + 2.47 * leg;
+      foot.rotation.x = (1 - leg) * 1.42 - pivot.rotation.x;
+    }
     fins.forEach((p) => (p.rotation.x = 0.04 + 1.4 * fin));
     halves.forEach((p, i) => {
       const s = i ? 1 : -1;
@@ -326,14 +413,39 @@ export function buildVehicle() {
       plume.material.uniforms.clock.value = time;
     }
   }
-  batchRigidParts(root);
+  const moving = new Set([booster, upper, ...fins, ...halves, lowerFlame.group, upperFlame.group]);
+  for (const { pivot, foot } of legs) {
+    moving.add(pivot);
+    moving.add(foot);
+  }
+  batchRigidParts(root, moving);
   articulate({});
   return { root, booster, upper, articulate };
 }
 export function buildPlatform(isLanding) {
   const pad = new T.Group(),
     surface = paint(isLanding ? 0x4b5354 : 0x747673, 0.22, 0.82);
-  box(pad, isLanding ? 25 : 11, 1.1, isLanding ? 18 : 11, surface, 0, -0.58, 0);
+  const wellHalf = 0.92;
+  if (isLanding) {
+    box(pad, 25, 1.1, 18, surface, 0, -0.58, 0);
+  } else {
+    // The pad surrounds an open recess, leaving daylight below the bell.
+    const slab = 5.5 - wellHalf, center = wellHalf + slab / 2;
+    for (const side of [-1, 1]) {
+      box(pad, slab, 1.1, 11, surface, side * center, -0.58, 0);
+      box(pad, wellHalf * 2, 1.1, slab, surface, 0, -0.58, side * center);
+    }
+    box(pad, wellHalf * 2, 0.12, wellHalf * 2, dark, 0, -1.05, 0);
+    for (let i = 0; i < 4; i++) {
+      const support = new T.Group();
+      support.rotation.y = Math.PI / 4 + i * Math.PI / 2;
+      pad.add(support);
+      box(support, 0.48, 0.12, 0.58, dark, 0, 0.03, 1.69);
+      box(support, 0.33, 0.54, 0.38, silver, 0, 0.32, 1.62);
+      box(support, 0.33, 0.14, 1.14, orange, 0, 0.45, 1.17);
+      box(support, 0.30, 0.05, 0.20, dark, 0, 0.525, 0.70);
+    }
+  }
   const color = isLanding ? 0xf1d49c : 0xbbc3c2;
   const ring = mesh(
     pad,
@@ -356,8 +468,18 @@ export function buildPlatform(isLanding) {
     halfW = isLanding ? 12.5 : 5.5,
     halfD = isLanding ? 9 : 5.5;
   const lineMat = paint(isLanding ? 0x636a6a : 0x585d5a, 0.12, 0.9);
-  for (let i = -2; i <= 2; i++) box(pad, 0.025, 0.009, halfD * 2, lineMat, (i * halfW) / 2.5, deckY, 0);
-  for (let i = -2; i <= 2; i++) box(pad, halfW * 2, 0.009, 0.022, lineMat, 0, deckY, (i * halfD) / 2.5);
+  for (let i = -2; i <= 2; i++) {
+    if (!isLanding && i === 0) {
+      const segment = halfW - wellHalf, center = wellHalf + segment / 2;
+      for (const side of [-1, 1]) {
+        box(pad, 0.025, 0.009, segment, lineMat, 0, deckY, side * center);
+        box(pad, segment, 0.009, 0.022, lineMat, side * center, deckY, 0);
+      }
+    } else {
+      box(pad, 0.025, 0.009, halfD * 2, lineMat, (i * halfW) / 2.5, deckY, 0);
+      box(pad, halfW * 2, 0.009, 0.022, lineMat, 0, deckY, (i * halfD) / 2.5);
+    }
+  }
   for (const side of [-1, 1]) {
     for (let j = -3; j <= 3; j++)
       box(pad, 0.1, 0.045, 0.44, silver, side * (halfW - 0.2), 0.01, (j * halfD) / 3.6);

@@ -54,7 +54,7 @@ let time = Number.isFinite(saved.time) ? Math.min(60, Math.max(0, saved.time)) :
   rate = [0.5, 1, 2, 4].includes(saved.rate) ? saved.rate : 1;
 let mode = ['auto', 'upper', 'booster', 'hangar'].includes(saved.mode) ? saved.mode : 'auto',
   showPaths = saved.paths !== false,
-  exploded = false;
+  exploded = saved.exploded === true;
 let playing = false,
   last = 0,
   frame = 0,
@@ -69,11 +69,28 @@ const params = new URLSearchParams(location.search),
   at = params.get('at');
 if (at !== null && at !== '' && Number.isFinite(+at)) time = Math.max(0, Math.min(60, +at));
 const cameras = {};
+const detailNames = ['stack', 'payload', 'joint', 'gear'];
+let detail = detailNames.includes(saved.detail) ? saved.detail : 'stack';
+if (detailNames.includes(params.get('detail'))) detail = params.get('detail');
+if (['auto', 'upper', 'booster', 'hangar'].includes(params.get('mode'))) mode = params.get('mode');
+if (params.has('explode')) exploded = params.get('explode') === '1';
+if (params.has('paths')) showPaths = params.get('paths') === '1';
+if ([0.5, 1, 2, 4].includes(Number(params.get('rate')))) rate = Number(params.get('rate'));
+const loading = new Set(['vehicle', 'globe']),
+  lost = new Set();
+const inView = { vehicle: true, globe: true };
+function canDraw(kind) {
+  if (!inView[kind] || lost.has(kind)) return false;
+  return !expanded || expanded.id === (kind === 'globe' ? 'earthPanel' : 'vehiclePanel');
+}
 let worldMode = ['upper', 'booster'].includes(saved.worldMode) ? saved.worldMode : 'globe';
 if (['upper', 'booster', 'globe'].includes(params.get('camera'))) worldMode = params.get('camera');
 function persist() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ time, rate, mode, worldMode, paths: showPaths }));
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({ time, rate, mode, worldMode, detail, exploded, paths: showPaths }),
+    );
   } catch {}
 }
 function requestDraw() {
@@ -85,13 +102,13 @@ function requestDraw() {
   });
 }
 function draw() {
-  const earth = globe?.render(time, showPaths, worldMode);
+  const earth = canDraw('globe') && globe?.render(time, showPaths, worldMode);
   if (earth) {
     const tag = $('geoLabel');
     tag.hidden = !earth.anchor;
     if (earth.anchor) {
-      tag.style.left = earth.anchor.x * 100 + '%';
-      tag.style.top = earth.anchor.y * 100 + '%';
+      tag.style.setProperty('--anchor-x', earth.anchor.x * 100 + '%');
+      tag.style.setProperty('--anchor-y', earth.anchor.y * 100 + '%');
     }
     const p = earth.position;
     $('worldCoords').textContent =
@@ -111,8 +128,9 @@ function draw() {
   $('worldCameraTag').textContent =
     'CAM 02 / ' +
     (worldMode === 'globe' ? 'GLOBAL' : worldMode === 'upper' ? 'UPPER CHASE' : 'BOOSTER CHASE');
-  vehicle?.render(time, mode, exploded);
+  if (canDraw('vehicle')) vehicle?.render(time, mode, exploded, detail);
   $('missionTime').value = time;
+  $('missionTime').style.setProperty('--played', (time / 60) * 100 + '%');
   $('missionClock').textContent = replayClock(time);
   $('missionTime').setAttribute('aria-valuetext', time.toFixed(1) + ' seconds of replay');
   let next = 0;
@@ -161,14 +179,16 @@ function draw() {
     'CAM 01 / ' +
     { auto: 'DIRECTOR', booster: 'FIRST STAGE', upper: 'UPPER STAGE', hangar: 'HANGAR' }[mode];
   $('shotType').textContent = mode === 'hangar' ? '21 m vehicle' : 'Vehicle state';
-  $('explode').hidden = mode !== 'hangar' || !vehicle;
+  const hideDetails = mode !== 'hangar' || !vehicle || lost.has('vehicle');
+  document.querySelector('.hangar-tools').hidden = hideDetails;
+  $('explode').hidden = hideDetails;
   $('explode').setAttribute('aria-pressed', String(exploded));
   $('inspect').setAttribute('aria-pressed', String(mode === 'hangar'));
   $('inspect').lastChild.textContent = mode === 'hangar' ? 'Exit hangar' : 'Inspect vehicle';
   document.querySelector('.map-legend').hidden = worldMode !== 'globe';
-  $('paths').disabled = worldMode !== 'globe' || !globe;
+  $('paths').disabled = worldMode !== 'globe' || !globe || lost.has('globe');
   $('paths').setAttribute('aria-pressed', String(showPaths));
-  if (!vehicle)
+  if (!vehicle || lost.has('vehicle'))
     $('vehicleCanvas').style.backgroundImage = 'url("assets/posters/phase-' + chapter + '.webp")';
 }
 function updatePlay() {
@@ -228,6 +248,13 @@ chapters.forEach(([t, name]) => {
   };
   $('chapters').append(b);
 });
+$('detailFocus').value = detail;
+$('detailFocus').onchange = (e) => {
+  detail = e.target.value;
+  vehicle?.orbit.reset();
+  requestDraw();
+  persist();
+};
 $('viewMode').value = mode;
 $('worldMode').value = worldMode;
 $('worldMode').onchange = (e) => {
@@ -252,6 +279,7 @@ $('inspect').onclick = () => setMode(mode === 'hangar' ? 'auto' : 'hangar');
 $('explode').onclick = () => {
   exploded = !exploded;
   requestDraw();
+  persist();
 };
 for (const b of document.querySelectorAll('[data-action]'))
   b.onclick = () => {
@@ -324,7 +352,20 @@ $('shareView').onclick = async () => {
   url.hash = '';
   url.searchParams.set('camera', worldMode);
   url.searchParams.set('at', time.toFixed(2));
-  if (expanded?.id === 'earthPanel') url.searchParams.set('focus', 'world');
+  url.searchParams.set('mode', mode);
+  url.searchParams.set('detail', detail);
+  url.searchParams.set('explode', exploded ? '1' : '0');
+  url.searchParams.set('paths', showPaths ? '1' : '0');
+  url.searchParams.set('rate', rate);
+  for (const kind of ['globe', 'vehicle']) {
+    const pose = cameras[kind]?.orbit.state;
+    if (pose)
+      url.searchParams.set(
+        kind + 'Pose',
+        [pose.yaw, pose.pitch, pose.zoom].map((v) => v.toFixed(4)).join(','),
+      );
+  }
+  if (expanded) url.searchParams.set('focus', expanded.id === 'earthPanel' ? 'world' : 'vehicle');
   try {
     await navigator.clipboard.writeText(url.href);
     $('shareView').textContent = 'Copied';
@@ -339,41 +380,71 @@ $('shareView').onclick = async () => {
 updatePlay();
 draw();
 if (params.get('focus') === 'world') expand($('earthPanel'));
-const loaded = await Promise.allSettled([
-  createGlobe($('globeCanvas'), requestDraw),
-  Promise.resolve().then(() => createVehicleCamera($('vehicleCanvas'), requestDraw)),
-]);
-[globe, vehicle] = loaded.map((r) => (r.status === 'fulfilled' ? r.value : null));
-Object.assign(cameras, { globe, vehicle });
-for (const [kind, object] of Object.entries(cameras))
-  if (!object) {
-    document.querySelectorAll('[data-camera="' + kind + '"]').forEach((b) => (b.disabled = true));
+if (params.get('focus') === 'vehicle') expand($('vehiclePanel'));
+
+const visibility = new IntersectionObserver((entries) => {
+  for (const entry of entries)
+    inView[entry.target.id === 'globeCanvas' ? 'globe' : 'vehicle'] = entry.isIntersecting;
+  requestDraw();
+});
+visibility.observe($('vehicleCanvas'));
+visibility.observe($('globeCanvas'));
+
+function updateCameraStatus() {
+  const vehicleActive = Boolean(vehicle && !lost.has('vehicle')),
+    globeActive = Boolean(globe && !lost.has('globe'));
+  for (const [kind, active] of [
+    ['vehicle', vehicleActive],
+    ['globe', globeActive],
+  ]) {
+    for (const button of document.querySelectorAll('[data-camera="' + kind + '"]'))
+      button.disabled = !active;
   }
-if (!vehicle) {
-  $('inspect').disabled = $('viewMode').disabled = true;
-  setMode('auto');
+  $('inspect').disabled = $('viewMode').disabled = !vehicleActive;
+  $('worldMode').disabled = !globeActive;
+  $('globeCanvas').classList.toggle('earth-poster', !globeActive);
+  if (vehicleActive) $('vehicleCanvas').style.backgroundImage = '';
+  if (!globeActive) {
+    $('geoLabel').hidden = true;
+    $('worldCoords').textContent = '';
+    $('worldScale').textContent = loading.has('globe') ? 'Loading globe…' : 'Reference still';
+  }
+  $('rendererStatus').hidden = vehicleActive && globeActive;
+  $('rendererStatus').textContent = loading.size
+    ? 'Loading 3D cameras…'
+    : vehicleActive && globeActive
+      ? ''
+      : 'One or more 3D cameras are unavailable. Rendered stills accompany the chapter replay.';
+  requestDraw();
 }
-if (!globe) {
-  $('worldMode').disabled = true;
-  $('paths').disabled = true;
-  $('globeCanvas').classList.add('earth-poster');
-}
-$('rendererStatus').hidden = Boolean(globe && vehicle);
-$('rendererStatus').textContent =
-  globe && vehicle
-    ? ''
-    : 'One or more 3D cameras are unavailable. Rendered stills accompany the chapter replay.';
-for (const name of ['vehicleCanvas', 'globeCanvas'])
-  $(name).addEventListener('webglcontextlost', (e) => {
+async function initializeCamera(kind, create) {
+  const canvas = $(kind + 'Canvas');
+  canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
+    lost.add(kind);
     pause();
-    $('rendererStatus').hidden = false;
-    $('rendererStatus').textContent =
-      'The graphics context was interrupted. Restore this tab or reload to resume the 3D cameras.';
+    updateCameraStatus();
   });
-for (const name of ['vehicleCanvas', 'globeCanvas'])
-  $(name).addEventListener('webglcontextrestored', () => {
-    $('rendererStatus').hidden = Boolean(globe && vehicle);
-    requestDraw();
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost.delete(kind);
+    updateCameraStatus();
   });
+  try {
+    const view = await create(canvas, requestDraw);
+    cameras[kind] = view;
+    if (kind === 'globe') globe = view;
+    else vehicle = view;
+    const pose = params.get(kind + 'Pose');
+    if (pose) view.orbit.restore(pose.split(',').map(Number));
+  } catch {
+    if (kind === 'vehicle' && mode === 'hangar') setMode('auto');
+  } finally {
+    loading.delete(kind);
+    updateCameraStatus();
+  }
+}
+await Promise.all([
+  initializeCamera('globe', createGlobe),
+  initializeCamera('vehicle', createVehicleCamera),
+]);
 draw();

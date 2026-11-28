@@ -8,7 +8,7 @@ An interactive flight deck for **Meridian**, a fictional 21-meter, two-stage veh
 
 ## Workspaces
 
-- **Orbital mission** synchronizes the director camera, an interactive 3D hangar, a whole-Earth view, and Earth-relative chase cameras. Scrub the replay, jump to a chapter, follow either stage, or inspect the exploded assembly. A view link preserves the selected Earth camera and time.
+- **Orbital mission** synchronizes the director camera, an interactive 3D hangar, a whole-Earth view, and Earth-relative chase cameras. Scrub to stage separation or touchdown, follow either stage, or open the hangar to inspect the payload, stage joint, and landing gear. Share View saves the mission time, speed, focus, camera angles, and assembly configuration. [Inspect the payload in the exploded assembly](https://anaypandit.github.io/demos/rocket-flight-lab/?focus=vehicle&mode=hangar&detail=payload&explode=1)
 - **Telemetry** opens a local CSV or a clearly labeled simulated example. The chart, sample table, and optional geographic view share a clock. The last import stays in the device’s browser database until replaced or cleared.
 - **Vertical lab** runs the original single-stage RK4 model with adjustable vehicle inputs, playback, pinned comparisons, CSV export, and numerical checks.
 
@@ -26,7 +26,9 @@ Use the required CSV headers `time_s`, `altitude_m`, and `vertical_velocity_m_s`
 
 Serve the repository using a static HTTP server, for example `python3 -m http.server 8000`. Open `http://localhost:8000` in a browser. Three.js, fonts, imagery, and fallback stills are bundled. No API key or build step is required.
 
-Run `node physics.test.cjs` and `node --test mission.test.mjs` with Node.js 22.7 or newer. The suites cover the vertical model, coordinate conversion, coast conservation, stage continuity, and recording import.
+Run `node physics.test.cjs` and `node --test mission.test.mjs telemetry.test.mjs` with Node.js 22.7 or newer. The suites cover the vertical model, coordinate conversion, coast conservation, stage continuity, large recording imports, and chart peak preservation.
+
+With the local server running on port 8000 and Playwright with Chromium installed in your test environment, run `node tests/browser-stress.cjs`. The suite exercises rapid seeks and camera changes, full mission replays, shared camera poses, WebGL context recovery, and high-density rendering. Set `RFL_BASE_URL` to test another deployment or `RFL_BROWSER` to use a specific Chromium executable.
 
 ## Research and credits
 

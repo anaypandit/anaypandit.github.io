@@ -589,6 +589,8 @@ h1 {
   background: #15191e;
 }
 .transport-play {
+  min-width: 32px;
+  min-height: 32px;
   padding: 4px;
   display: grid;
   place-items: center;
@@ -607,7 +609,7 @@ h1 {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-#scrub {
+:is(#scrub, #missionTime, #recordTime) {
   --played: 0%;
   min-width: 25px;
   width: 100%;
@@ -617,30 +619,30 @@ h1 {
   appearance: none;
   background: transparent;
 }
-#scrub::-webkit-slider-runnable-track {
-  height: 3px;
+:is(#scrub, #missionTime, #recordTime)::-webkit-slider-runnable-track {
+  height: 4px;
   background: linear-gradient(to right, var(--orange) var(--played), #42494e var(--played));
   border-radius: 3px;
 }
-#scrub::-moz-range-track {
-  height: 3px;
+:is(#scrub, #missionTime, #recordTime)::-moz-range-track {
+  height: 4px;
   background: #42494e;
 }
-#scrub::-moz-range-progress {
-  height: 3px;
+:is(#scrub, #missionTime, #recordTime)::-moz-range-progress {
+  height: 4px;
   background: var(--orange);
 }
-#scrub::-webkit-slider-thumb {
+:is(#scrub, #missionTime, #recordTime)::-webkit-slider-thumb {
   appearance: none;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--orange);
-  margin-top: -3.5px;
+  margin-top: -4px;
 }
-#scrub::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
+:is(#scrub, #missionTime, #recordTime)::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
   border: 0;
   border-radius: 50%;
   background: var(--orange);
@@ -786,6 +788,7 @@ progress::-moz-progress-bar {
   justify-content: space-between;
   padding: 16px 20px 0;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .plot-legend {
   display: flex;
@@ -974,6 +977,7 @@ progress::-moz-progress-bar {
   gap: 9px;
 }
 .notes summary small {
+  white-space: nowrap;
   font-size: 10px;
   color: var(--mint);
   font-weight: 400;
@@ -1020,6 +1024,8 @@ progress::-moz-progress-bar {
 }
 .footer {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   justify-content: space-between;
   align-items: center;
   padding-bottom: 25px;
@@ -1092,7 +1098,7 @@ dialog::backdrop {
   outline: 1px solid var(--orange);
 }
 .field input {
-  font: 14px var(--mono);
+  font: 16px var(--mono);
   background: transparent;
   border: 0;
   min-width: 0;
@@ -1224,7 +1230,7 @@ dialog::backdrop {
     min-height: clamp(258px, 62vw, 340px);
   }
   .channels {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto auto;
     gap: 0 20px;
   }
@@ -1345,4 +1351,109 @@ dialog::backdrop {
   width: auto;
   transform: translateX(-50%);
   z-index: 1;
+}
+
+/* Keep keyboard focus inside clipped camera windows and segmented controls. */
+:is(.inspect-content, .mission-view) canvas:focus-visible,
+.inspect-controls button:focus-visible,
+.chapters button:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 420px) {
+  .panel-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-block: 8px;
+  }
+  .intro > div,
+  .channel dl {
+    min-width: 0;
+  }
+  .vehicle-id {
+    flex-shrink: 0;
+  }
+  .inspect-controls {
+    top: 12px;
+    right: 12px;
+  }
+  .scene:has(#inspectView:not([hidden])) .cam-label {
+    top: 15px;
+    left: 14px;
+    max-width: calc(100% - 122px);
+    line-height: 1.45;
+  }
+  .channel dd {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .plot-head {
+    padding: 12px 12px 0;
+  }
+  .plot-legend {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  dialog {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 17px;
+  }
+  .dialog-head h2 {
+    font-size: 23px;
+  }
+  .dialog-intro {
+    margin: 8px 0 14px;
+  }
+  .dialog-head .square {
+    flex: none;
+  }
+  .dialog-actions {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding-top: 12px;
+  }
+  .dialog-actions .btn {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .dialog-actions .icon-text {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 340px) {
+  .channels .spark {
+    width: 24px;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .channel dd strong {
+    font-size: 20px;
+  }
+  .reference-panel summary,
+  .notes summary {
+    padding-inline: 12px;
+  }
+  .viewport .switcher button {
+    padding-inline: 7px;
+  }
+}
+@media (forced-colors: active) {
+  :is(#scrub, #missionTime, #recordTime) {
+    appearance: auto;
+    accent-color: auto;
+  }
+  :is(#scrub, #missionTime, #recordTime)::-webkit-slider-thumb {
+    appearance: auto;
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 1050px) {
+  .channel dt,
+  .summary-strip span,
+  .micro,
+  .scene-caption .micro {
+    font-size: 10px;
+  }
 }

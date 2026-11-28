@@ -12,19 +12,69 @@ export function makeRenderer(canvas, options = {}) {
     powerPreference: 'low-power',
     ...options,
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
   renderer.outputColorSpace = T.SRGBColorSpace;
   return renderer;
 }
+// A device can lose its context between animation frames, before the DOM event fires.
+export function drawScene(renderer, scene, camera) {
+  const gl = renderer.getContext();
+  if (gl.isContextLost()) return;
+  try {
+    renderer.render(scene, camera);
+  } catch (error) {
+    if (!gl.isContextLost()) throw error;
+  }
+}
+
+const renderSize = new T.Vector2();
 export function size(renderer, camera) {
-  const c = renderer.domElement,
-    w = Math.max(1, c.clientWidth),
-    h = Math.max(1, c.clientHeight);
-  const v = renderer.getSize(new T.Vector2());
-  if (v.x !== w || v.y !== h) renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  return w / h;
+  const canvas = renderer.domElement;
+  const width = Math.max(1, canvas.clientWidth),
+    height = Math.max(1, canvas.clientHeight);
+  // Bound the backing store on large high-density screens and when a panel expands.
+  const ratio = Math.min(devicePixelRatio || 1, 1.6, Math.sqrt(4_000_000 / (width * height)));
+  renderer.getSize(renderSize);
+  if (renderSize.x !== width || renderSize.y !== height || renderer.getPixelRatio() !== ratio)
+    renderer.setDrawingBufferSize(width, height, ratio);
+  const aspect = width / height;
+  if (camera.aspect !== aspect) {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  }
+  return aspect;
+}
+
+// Broad daylight and narrow studio reflections give bare metal a legible curved surface.
+let environmentMap;
+export function surfaceLighting() {
+  if (environmentMap) return environmentMap;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d'),
+    sky = ctx.createLinearGradient(0, 0, 0, 128);
+  for (const [position, color] of [
+    [0, '#879fb6'],
+    [0.42, '#b9cbd8'],
+    [0.49, '#e5dbce'],
+    [0.54, '#646362'],
+    [1, '#303639'],
+  ])
+    sky.addColorStop(position, color);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 256, 128);
+  for (const [x, y, w, h, color] of [
+    [44, 18, 18, 38, '#fbf6e8'],
+    [169, 24, 7, 47, '#c8dae8'],
+    [116, 60, 26, 12, '#3d454a'],
+  ]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  environmentMap = new T.CanvasTexture(c);
+  environmentMap.colorSpace = T.SRGBColorSpace;
+  environmentMap.mapping = T.EquirectangularReflectionMapping;
+  return environmentMap;
 }
 export function makeStars(scene, radius, count) {
   const pos = [],
@@ -122,7 +172,15 @@ export function orbitInput(canvas, redraw, defaults) {
       actions[e.key]();
     }
   });
-  return { state, zoom, reset };
+  function restore(values) {
+    if (!values || values.length !== 3 || !values.every(Number.isFinite)) return;
+    const [yaw, pitch, level] = values;
+    state.yaw = yaw % (2 * Math.PI);
+    state.pitch = clamp(pitch, -1.46, 1.46);
+    state.zoom = clamp(level, 0.65, 2.5);
+    redraw();
+  }
+  return { state, zoom, reset, restore };
 }
 export function frameCamera(camera, target, radius, yaw, pitch) {
   camera.position.set(

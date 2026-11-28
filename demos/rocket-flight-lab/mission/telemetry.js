@@ -1,6 +1,14 @@
-import { parseRecording, savedRecording } from './recording.js';
-const $ = (id) => document.getElementById(id),
-  fmt = (x, n = 2) => x.toLocaleString('en-US', { maximumFractionDigits: n, minimumFractionDigits: n });
+import { parseRecording, parseRecordingAsync, savedRecording } from './recording.js';
+const $ = (id) => document.getElementById(id);
+const formatters = new Map();
+function fmt(x, n = 2) {
+  if (!formatters.has(n))
+    formatters.set(
+      n,
+      new Intl.NumberFormat('en-US', { minimumFractionDigits: n, maximumFractionDigits: n }),
+    );
+  return formatters.get(n).format(x);
+}
 const charts = createFlightCharts($('chart'), seek);
 let run,
   source,
@@ -83,6 +91,7 @@ function draw(t) {
   const rows = run.rows;
   elapsed = Math.max(0, Math.min(t, rows.at(-1).t));
   $('recordTime').value = elapsed;
+  $('recordTime').style.setProperty('--played', 100 * (elapsed / rows.at(-1).t) + '%');
   let l = 0,
     h = rows.length - 1;
   while (l < h) {
@@ -91,8 +100,13 @@ function draw(t) {
     else h = m;
   }
   const i = l > 0 && elapsed - rows[l - 1].t < rows[l].t - elapsed ? l - 1 : l;
-  $('dataClock').textContent = fmt(elapsed) + ' s';
-  $('recordTime').setAttribute('aria-valuetext', fmt(elapsed) + ' seconds');
+  const duration = rows.at(-1).t;
+  const scale = duration < 0.001 ? 1e6 : duration < 1 ? 1000 : 1;
+  const unit = scale === 1e6 ? 'µs' : scale === 1000 ? 'ms' : 's';
+  const sourceDigits = Math.min(12, Math.max(3, Math.ceil(-Math.log10(run.minimumInterval) - 1e-8)));
+  const clockDigits = Math.max(2, sourceDigits - Math.log10(scale));
+  $('dataClock').textContent = fmt(elapsed * scale, clockDigits) + ' ' + unit;
+  $('recordTime').setAttribute('aria-valuetext', fmt(elapsed, sourceDigits) + ' seconds');
   renderTrack();
   if (i === index) return;
   index = i;
@@ -127,7 +141,8 @@ function draw(t) {
     if (j === i) tr.setAttribute('aria-current', 'true');
     for (const k of ['sourceTime', 'h', 'v']) {
       const td = document.createElement('td');
-      td.textContent = fmt(rows[j][k], k === 'sourceTime' ? 3 : 2);
+      // A recording can start at a fractional timestamp even with widely spaced samples.
+      td.textContent = k === 'sourceTime' ? String(rows[j].sourceTime) : fmt(rows[j][k]);
       tr.append(td);
     }
     $('rows').append(tr);
@@ -137,8 +152,7 @@ function seek(t) {
   stop();
   draw(t);
 }
-function install(file) {
-  const parsed = parseRecording(file.text);
+function install(file, parsed = parseRecording(file.text)) {
   stop();
   source = file;
   run = parsed;
@@ -173,6 +187,11 @@ $('dataPlay').onclick = () => {
 };
 $('recordTime').oninput = (e) => seek(+e.target.value);
 $('recordTime').onkeydown = (e) => {
+  if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault();
+    seek(e.key === 'Home' ? 0 : run.rows.at(-1).t);
+    return;
+  }
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
   e.preventDefault();
   seek(
@@ -186,10 +205,20 @@ $('file').onchange = async (e) => {
   if (!file) return;
   const version = ++revision;
   try {
-    if (file.size > 8 * 1024 * 1024) throw Error('Choose a CSV smaller than 8 MiB.');
-    const data = { name: file.name, text: await file.text() };
+    if (file.size > 8 * 1024 * 1024) throw Error('Choose a CSV of 8 MiB or less.');
+    $('dataMessage').textContent = 'Opening recording…';
+    const bytes = await file.arrayBuffer();
     if (version !== revision) return;
-    install(data);
+    let text;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      throw Error('Choose a UTF-8 encoded CSV.');
+    }
+    const data = { name: file.name, text };
+    const parsed = await parseRecordingAsync(text, () => version === revision);
+    if (!parsed || version !== revision) return;
+    install(data, parsed);
     $('dataMessage').textContent = '';
     try {
       await savedRecording('put', data);
@@ -202,14 +231,15 @@ $('file').onchange = async (e) => {
   }
 };
 $('sample').onclick = async () => {
-  revision++;
+  const version = ++revision;
   install(example());
   $('dataMessage').textContent = '';
   try {
     await savedRecording('delete');
   } catch {
-    $('dataMessage').textContent =
-      'The example is open. The browser could not clear its stored recording.';
+    if (version === revision)
+      $('dataMessage').textContent =
+        'The example is open. The browser could not clear its stored recording.';
   }
 };
 $('download').onclick = () => {
@@ -237,5 +267,8 @@ document.addEventListener('visibilitychange', () => {
 install(example());
 try {
   const stored = await savedRecording('get');
-  if (stored && revision === 0) install(stored);
+  if (stored && revision === 0) {
+    const parsed = await parseRecordingAsync(stored.text, () => revision === 0);
+    if (parsed && revision === 0) install(stored, parsed);
+  }
 } catch {}

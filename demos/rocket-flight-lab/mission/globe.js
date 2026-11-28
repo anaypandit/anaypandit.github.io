@@ -1,5 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
-import { clamp, ease, makeRenderer, size, makeStars, orbitInput, frameCamera } from './scene.js';
+import {
+  clamp,
+  ease,
+  makeRenderer,
+  drawScene,
+  size,
+  makeStars,
+  orbitInput,
+  frameCamera,
+  surfaceLighting,
+} from './scene.js';
 import { earthModel, missionPosition } from './world-state.js';
 import { buildVehicle, buildPlatform } from './vehicle.js';
 const V = (...args) => new T.Vector3(...args),
@@ -30,6 +40,7 @@ export async function createGlobe(canvas, redraw, recording = null) {
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 1, 0.08, 1.6e8);
   renderer.setClearColor(0x03070e, 1);
+  scene.environment = surfaceLighting();
   const stars = makeStars(scene, 7e7, 2100),
     daySky = new T.Color(0x91aec1),
     spaceSky = new T.Color(0x03070e),
@@ -124,8 +135,7 @@ export async function createGlobe(canvas, redraw, recording = null) {
       pad.add(ground);
       scene.add(pad);
     }
-  let lastView = null,
-    manualZoom = 1;
+
   function render(t, showPaths = true, view = 'globe') {
     const aspect = size(renderer, camera),
       global = view === 'globe',
@@ -171,10 +181,6 @@ export async function createGlobe(canvas, redraw, recording = null) {
             time: t,
           },
     );
-    if (lastView !== view) {
-      manualZoom = orbit.state.zoom;
-      lastView = view;
-    }
     if (global) {
       camera.up.set(0, 1, 0);
       frameCamera(
@@ -191,7 +197,7 @@ export async function createGlobe(canvas, redraw, recording = null) {
         .add(
           V(0, m.attached ? 10.5 : view === 'booster' ? 6.8 : 2.65, 0).applyQuaternion(body.quaternion),
         );
-      const zoom = orbit.state.zoom / manualZoom,
+      const zoom = orbit.state.zoom,
         span = m.attached ? 32 : view === 'booster' ? 22 : 16;
       const d = ((span / (2 * Math.tan((camera.fov * rad) / 2))) * Math.max(1, 0.8 / aspect)) / zoom;
       const yaw = orbit.state.yaw,
@@ -215,7 +221,7 @@ export async function createGlobe(canvas, redraw, recording = null) {
     const darkness = global ? 1 : ease(track.h, 5000, 90000);
     stars.visible = darkness > 0.55;
     renderer.setClearColor(skyColor.copy(daySky).lerp(spaceSky, darkness), 1);
-    renderer.render(scene, camera);
+    drawScene(renderer, scene, camera);
     const base = vehicle.booster.position,
       tip = m.attached ? vehicle.booster : vehicle.upper;
     const labelPoint = V(0, m.attached ? 21 * mag : 6.3 * mag, 0)

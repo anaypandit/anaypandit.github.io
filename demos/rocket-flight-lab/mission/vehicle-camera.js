@@ -1,6 +1,17 @@
 import * as T from '../vendor/three.module.min.js';
+import { createPadVapor } from './pad-vapor.js';
 import { buildVehicle, buildPlatform } from './vehicle.js';
-import { clamp, ease, makeRenderer, size, makeStars, orbitInput, frameCamera } from './scene.js';
+import {
+  clamp,
+  ease,
+  makeRenderer,
+  drawScene,
+  size,
+  makeStars,
+  orbitInput,
+  frameCamera,
+  surfaceLighting,
+} from './scene.js';
 const v = (x, y, z) => new T.Vector3(x, y, z);
 function createSky(scene, redraw) {
   const loader = new T.TextureLoader();
@@ -43,7 +54,18 @@ function label(text) {
 function scaleBay() {
   const group = new T.Group(),
     grid = new T.GridHelper(54, 54, 0x70808b, 0x35434d);
+  grid.position.y = 0.012;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.53;
   group.add(grid);
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(75, 75),
+    new T.MeshStandardMaterial({ color: 0x222b30, roughness: 0.84, metalness: 0.08 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.01;
+  floor.receiveShadow = true;
+  group.add(floor);
   const pts = [];
   for (let i = 0; i <= 21; i++) {
     pts.push(v(-2.6, i, 0), v(-2.6 - (i % 5 === 0 || i === 21 ? 0.49 : 0.2), i, 0));
@@ -79,6 +101,8 @@ export function createVehicleCamera(canvas, redraw) {
   const renderer = makeRenderer(canvas),
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 1, 0.09, 1200);
+  const studioColor = new T.Color(0x192128);
+  scene.environment = surfaceLighting();
   const sky = createSky(scene, redraw),
     stars = makeStars(scene, 690, 1400),
     vehicle = buildVehicle();
@@ -87,6 +111,15 @@ export function createVehicleCamera(canvas, redraw) {
     barge = buildPlatform(true);
   barge.position.x = 96;
   scene.add(launch, barge);
+  for (const object of [vehicle.root, launch, barge])
+    object.traverse((child) => {
+      if (child.isMesh && !child.material.transparent) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+  const vapor = createPadVapor();
+  scene.add(vapor.mesh);
   const hangar = scaleBay();
   scene.add(hangar);
   const shadow = new T.Mesh(
@@ -122,12 +155,22 @@ export function createVehicleCamera(canvas, redraw) {
   scene.add(new T.HemisphereLight(0xe9f4ff, 0xaaa59c, 1.65));
   const sun = new T.DirectionalLight(0xffecd6, 2.6);
   sun.position.set(-15, 24, 20);
-  scene.add(sun);
+  scene.add(sun, sun.target);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 19, bottom: -15, near: 0.5, far: 94 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.bias = -0.00018;
+  let shadowState = '';
   const rim = new T.DirectionalLight(0x9ecdf9, 1.3);
   rim.position.set(9, 7, -11);
   scene.add(rim);
   const orbit = orbitInput(canvas, redraw, { yaw: 0.45, pitch: 0.1, zoom: 1 });
-  function render(t, mode, exploded) {
+  function render(t, mode, exploded, detail = 'stack') {
     const aspect = size(renderer, camera);
     const inspect = mode === 'hangar',
       launchMotion = ease(t, 3, 16.8),
@@ -151,6 +194,18 @@ export function createVehicleCamera(canvas, redraw) {
       vehicle.articulate({ leg: exploded ? 1 : 0, fin: exploded ? 1 : 0, cover: exploded ? 0.34 : 0 });
       target.y = exploded ? 12.1 : 10.5;
       span = exploded ? 30 : 25;
+      if (detail === 'payload') {
+        target.y = upper.position.y + 5.2;
+        span = exploded ? 8.8 : 6.3;
+      }
+      if (detail === 'joint') {
+        target.y = 13.15 + (exploded ? 1.4 : 0);
+        span = exploded ? 8.0 : 5.0;
+      }
+      if (detail === 'gear') {
+        target.y = exploded ? 2.25 : 3.9;
+        span = exploded ? 8.9 : 10.0;
+      }
     } else {
       const lift = v(launchMotion * 13, launchMotion * 48, 0),
         tilt = -0.62 * launchMotion;
@@ -205,15 +260,36 @@ export function createVehicleCamera(canvas, redraw) {
     shadow.visible = inspect || t < 7 || atSea;
     shadow.position.set(inspect ? 0 : booster.position.x, 0.02, booster.position.z);
     shadow.material.opacity = inspect ? 0.8 : 1 - clamp(booster.position.y / 14);
-    scene.background = inspect ? new T.Color(0x192128) : null;
+    vapor.update(t, atSea);
+    vapor.mesh.visible &&= !inspect;
+    const groundLighting = inspect || t < 9 || atSea;
+    sun.castShadow = groundLighting;
+    const key = groundLighting
+      ? inspect
+        ? 'studio' + exploded
+        : (atSea ? 'deck' : 'pad') + Math.min(t, 47)
+      : '';
+    if (key !== shadowState) {
+      shadowState = key;
+      renderer.shadowMap.needsUpdate = groundLighting;
+    }
+    const litX = atSea ? 96 : 0;
+    sun.position.set(litX - 15, 31, 20);
+    sun.target.position.set(litX, 5, 0);
+    scene.background = inspect ? studioColor : null;
     const distance =
       (span / (2 * Math.tan((camera.fov * Math.PI) / 360)) / orbit.state.zoom) *
       Math.max(1, 0.72 / aspect);
-    frameCamera(camera, target, distance, orbit.state.yaw, orbit.state.pitch + (spaceEarth ? 0.15 : 0));
+    const pitch = orbit.state.pitch + (spaceEarth ? 0.15 : 0);
+    // Keep an orbiting ground camera above the deck even at maximum zoom.
+    const minPitch = groundLighting
+      ? Math.asin(clamp((0.28 - target.y) / distance, -1, 1))
+      : -Math.PI / 2;
+    frameCamera(camera, target, distance, orbit.state.yaw, Math.max(pitch, minPitch));
     sky.position.copy(camera.position);
     sky.material.uniforms.space.value = alt;
     sky.material.uniforms.atSea.value = atSea ? 1 : 0;
-    renderer.render(scene, camera);
+    drawScene(renderer, scene, camera);
   }
   return { render, orbit };
 }

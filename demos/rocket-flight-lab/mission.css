@@ -43,6 +43,11 @@
   font-size: 10px;
 }
 .view-tools {
+  padding: 2px;
+  border: 1px solid #b5c4cf40;
+  border-radius: 7px;
+  background: #111820df;
+  box-shadow: 0 2px 7px #0003;
   position: absolute;
   right: 18px;
   top: 17px;
@@ -59,8 +64,17 @@
   border-radius: 4px;
 }
 .view-tools button {
-  width: 27px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: 0;
+}
+.view-tools button:last-child {
+  margin-left: 2px;
+  box-shadow: -3px 0 0 -2px #a6bbca52;
+}
+.view-tools button:focus-visible {
+  outline-offset: -3px;
 }
 .view-tools button:hover,
 .scene-button:hover {
@@ -69,6 +83,9 @@
 .view-tools .icon {
   height: 13px;
   width: 13px;
+}
+.view-panel {
+  container: camera / inline-size;
 }
 .view-panel.expanded {
   position: fixed;
@@ -326,7 +343,7 @@ body:has(.view-panel.expanded) {
 }
 .reference-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 25px;
   padding: 5px 20px 20px;
   font-size: 14px;
@@ -355,10 +372,7 @@ body:has(.view-panel.expanded) {
     top: 13px;
     right: 12px;
   }
-  .view-tools button {
-    width: 25px;
-    height: 25px;
-  }
+
   .mission-view > .cam-label {
     left: 16px;
     top: 18px;
@@ -384,13 +398,16 @@ body:has(.view-panel.expanded) {
     height: clamp(260px, 65vw, 355px);
   }
   .chapters {
-    display: flex;
-    overflow: auto;
-    scrollbar-width: thin;
+    grid-template-columns: repeat(auto-fit, minmax(min(78px, 100%), 1fr));
+    gap: 6px 0;
   }
   .chapters button {
-    min-width: 91px;
-    flex: 1;
+    min-width: 0;
+    padding: 9px 5px 5px;
+    border-radius: 3px;
+  }
+  .chapters button[aria-current] {
+    background: #ff855b0d;
   }
   .timeline-panel {
     padding: 14px;
@@ -404,10 +421,7 @@ body:has(.view-panel.expanded) {
   .mission .intro h1 {
     font-size: clamp(35px, 8.9vw, 49px);
   }
-  .view-tools button {
-    width: 29px;
-    height: 29px;
-  }
+
   .record-grid {
     gap: 16px;
   }
@@ -482,9 +496,6 @@ button:disabled {
     padding-inline: 8px;
   }
 }
-.mission-view .globe-window canvas {
-  image-rendering: auto;
-}
 .world-options {
   display: flex;
   gap: 6px;
@@ -515,9 +526,6 @@ button:disabled {
 .track-panel {
   margin-top: 18px;
 }
-.reference-grid {
-  grid-template-columns: repeat(2, 1fr);
-}
 @media (max-width: 940px) {
   .world-options .path-toggle {
     font-size: 0;
@@ -544,7 +552,9 @@ button:disabled {
   position: absolute;
   pointer-events: none;
   z-index: 1;
-  transform: translate(6px, -55%);
+  left: clamp(5px, calc(var(--anchor-x, 50%) + 6px), calc(100% - 49px));
+  top: clamp(10px, var(--anchor-y, 50%), calc(100% - 12px));
+  transform: translateY(-55%);
   color: #ffcbab;
   background: #14191ddd;
   border: 1px solid #88654d;
@@ -588,4 +598,243 @@ button:disabled {
   border: 0;
   border-top: 1px solid var(--edge);
   border-radius: 0;
+}
+
+.hangar-tools {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hangar-tools .scene-button {
+  position: static;
+  white-space: nowrap;
+}
+.hangar-tools :is(select, button) {
+  min-height: 32px;
+  padding-block: 5px;
+}
+.hangar-tools select {
+  max-width: 150px;
+  color: #eef2f3;
+  background-color: #111820df;
+  border: 1px solid #9baeba61;
+  border-radius: 4px;
+  font:
+    600 13px Barlow,
+    system-ui,
+    sans-serif;
+}
+.vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption {
+  max-width: calc(100% - 305px);
+}
+.mission-clock,
+.end-clock,
+.clock,
+.world-readout,
+.event-time {
+  font-variant-numeric: tabular-nums;
+}
+.chapters button {
+  transition:
+    color 0.12s,
+    background-color 0.12s;
+}
+.chapters button:hover {
+  background: #ffffff05;
+}
+@container camera (max-width: 480px) {
+  /* Put inspection controls below the lens on narrow camera frames. */
+  .vehicle-window:has(.hangar-tools:not([hidden])) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    background: #171d22;
+  }
+  .vehicle-window:has(.hangar-tools:not([hidden])) canvas {
+    grid-row: 1;
+    min-height: 0;
+  }
+  .vehicle-window:has(.hangar-tools:not([hidden])) :is(.camera-corners, .scene-overlay) {
+    display: none;
+  }
+  .vehicle-window:has(.hangar-tools:not([hidden]))::after {
+    background: linear-gradient(180deg, #0004, transparent 24%);
+  }
+  .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption {
+    position: static;
+    grid-row: 2;
+    max-width: none;
+    padding: 6px 12px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px solid var(--edge);
+  }
+  .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption strong {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  .hangar-tools {
+    grid-row: 3;
+    position: static;
+    justify-content: flex-end;
+    padding: 5px 12px 9px;
+  }
+}
+@container camera (max-width: 345px) {
+  .panel-head {
+    flex-wrap: wrap;
+    gap: 5px 10px;
+    padding-block: 8px;
+  }
+  .view-tools {
+    flex-direction: column;
+    top: 12px;
+    right: 12px;
+  }
+  .view-tools button:last-child {
+    margin: 2px 0 0;
+    box-shadow: 0 -3px 0 -2px #a6bbca52;
+  }
+  .scene-caption strong {
+    font-size: 22px;
+  }
+}
+@media (pointer: coarse) {
+  .view-tools button {
+    min-height: 34px;
+    min-width: 34px;
+  }
+  .hangar-tools :is(select, button),
+  .mode-select select,
+  .path-toggle {
+    min-height: 34px;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .view-panel.expanded {
+    inset: 4px;
+    overflow: auto;
+  }
+  .view-panel.expanded .panel-head {
+    flex: none;
+    padding: 3px 12px;
+    min-height: 36px;
+  }
+  #views .view-panel.expanded .mission-view {
+    min-height: 108px;
+  }
+  .view-panel.expanded .world-readout {
+    padding: 3px 12px;
+    font-size: 9px;
+  }
+  .view-panel.expanded .timeline-panel {
+    display: grid;
+    grid-template: 'transport links' auto 'chapters chapters' auto / 1fr auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 4px 12px;
+  }
+  .view-panel.expanded .mission-transport {
+    grid-area: transport;
+    margin: 0;
+    gap: 8px;
+  }
+  .view-panel.expanded .timeline-top {
+    grid-area: links;
+  }
+  .view-panel.expanded .timeline-top :is(h2, .micro) {
+    display: none;
+  }
+  .view-panel.expanded .chapters {
+    grid-area: chapters;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
+  }
+  .view-panel.expanded .chapters button {
+    min-width: 0;
+    padding: 3px;
+    font-size: 11px;
+  }
+  .view-panel.expanded .chapters small {
+    margin: 0;
+  }
+  .view-panel.expanded .view-tools,
+  .view-panel.expanded .cam-label {
+    top: 8px;
+  }
+  .view-panel.expanded .scene-caption,
+  .view-panel.expanded .hangar-tools {
+    bottom: 8px;
+  }
+}
+@media (max-width: 375px) {
+  .view-panel.expanded .chapters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .view-panel.expanded .chapters button {
+    padding: 4px 2px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .timeline-panel {
+    padding-inline: 11px;
+  }
+  .timeline-top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .timeline-top h2 {
+    font-size: 16px;
+  }
+  .timeline-links .icon-text {
+    white-space: nowrap;
+  }
+  .mission-transport {
+    gap: 7px;
+  }
+  .mission-transport input {
+    min-width: 18px;
+  }
+}
+
+/* An active segment and elapsed chapter markers make the current point in the replay visible at a glance. */
+.chapters button::after {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  content: '';
+  background: #4a5259;
+  border-radius: 50%;
+}
+.chapters button:has(~ button[aria-current])::after {
+  background: #ad806d;
+}
+.chapters button[aria-current]::after {
+  background: var(--orange);
+  box-shadow: 0 0 0 2px #ff855b22;
+}
+.hangar-tools select {
+  padding-inline: 7px;
+}
+@media (min-width: 1050px) {
+  .stage-state dt,
+  .record-grid dt,
+  .chapters small {
+    font-size: 10px;
+  }
+  .world-readout {
+    padding-block: 9px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .chapters button::after {
+    content: none;
+  }
 }

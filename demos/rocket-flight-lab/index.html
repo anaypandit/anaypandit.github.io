@@ -85,7 +85,19 @@
               <div class="micro" id="shotType">Vehicle state</div>
               <strong id="vehicleState">On the pad</strong>
             </div>
-            <button class="scene-button" id="explode" aria-pressed="false" hidden>Exploded view</button>
+            <div class="hangar-tools" hidden>
+              <label
+                ><span class="sr-only">Inspection detail</span
+                ><select id="detailFocus">
+                  <option value="stack">Full vehicle</option>
+                  <option value="payload">Payload section</option>
+                  <option value="joint">Stage joint</option>
+                  <option value="gear">Landing gear</option>
+                </select></label
+              ><button class="scene-button" id="explode" aria-pressed="false" hidden>
+                Exploded view
+              </button>
+            </div>
           </div>
         </section>
         <section class="panel view-panel" id="earthPanel" aria-labelledby="earthTitle">

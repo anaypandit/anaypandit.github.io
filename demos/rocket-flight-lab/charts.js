@@ -24,24 +24,50 @@ function createFlightCharts(chart, onSeek) {
     return { min, max };
   }
   function path(rows, field, x, y, limit) {
-    const stride = Math.max(1, Math.ceil(rows.length / limit)),
-      points = [];
-    for (let i = 0; i < rows.length; i += stride) points.push(rows[i]);
-    if (points.at(-1) !== rows.at(-1)) points.push(rows.at(-1));
-    return points
-      .map((r, i) => (i ? 'L' : 'M') + x(r.t).toFixed(2) + ' ' + y(r[field]).toFixed(2))
-      .join(' ');
+    const point = (r, first = false) =>
+      (first ? 'M' : 'L') + x(r.t).toFixed(2) + ' ' + y(r[field]).toFixed(2);
+    if (rows.length <= limit) return rows.map((r, i) => point(r, i === 0)).join(' ');
+    // Keep the extrema in arrival order in every horizontal bucket. A short excursion can be one sample wide.
+    const parts = [point(rows[0], true)];
+    const last = rows.length - 1;
+    const buckets = Math.max(1, Math.floor((limit - 2) / 2));
+    const width = (x(rows[last].t) - x(rows[0].t)) / buckets;
+    const left = x(rows[0].t);
+    let bucket = -1,
+      minIndex = 0,
+      maxIndex = 0;
+    function emitBucket() {
+      if (bucket < 0) return;
+      parts.push(point(rows[Math.min(minIndex, maxIndex)]));
+      if (minIndex !== maxIndex) parts.push(point(rows[Math.max(minIndex, maxIndex)]));
+    }
+    for (let i = 1; i < last; i++) {
+      const row = rows[i],
+        next = Math.floor((x(row.t) - left) / width);
+      if (next !== bucket) {
+        emitBucket();
+        bucket = next;
+        minIndex = maxIndex = i;
+      } else {
+        if (row[field] < rows[minIndex][field]) minIndex = i;
+        if (row[field] > rows[maxIndex][field]) maxIndex = i;
+      }
+    }
+    emitBucket();
+    parts.push(point(rows[last]));
+    return parts.join(' ');
   }
   function tickStep(range, target) {
-    const raw = range / target,
-      order = 10 ** Math.floor(Math.log10(raw)),
+    const raw = range / target;
+    if (raw < 1e-306) return range;
+    const order = 10 ** Math.floor(Math.log10(raw)),
       scaled = raw / order;
     return (scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 2.5 ? 2.5 : scaled <= 5 ? 5 : 10) * order;
   }
   function number(value) {
     if (Math.abs(value) >= 1e6) return (value / 1e6).toFixed(1) + 'M';
     if (Math.abs(value) >= 1e3) return +(value / 1e3).toFixed(1) + 'k';
-    return Number(value.toFixed(2)).toString();
+    return Number(value.toPrecision(4)).toString();
   }
   function setCursor(row) {
     cursor = row;
@@ -63,13 +89,13 @@ function createFlightCharts(chart, onSeek) {
   function renderProfile() {
     if (!run) return;
     const width = Math.round(chart.getBoundingClientRect().width),
-      height = 183;
+      height = Math.round(chart.getBoundingClientRect().height);
     if (width < 1) return;
     const pad = { l: 42, r: 17, t: 23, b: 28 };
-    const xEnd = Math.max(lastTime(run), pinned ? lastTime(pinned) : 0, 0.01);
+    const xEnd = Math.max(lastTime(run), pinned ? lastTime(pinned) : 0);
     const { min, max } = bounds(pinned ? [run.rows, pinned.rows] : [run.rows], key);
     const low = Math.min(min, 0),
-      high = Math.max(1, max);
+      high = min === 0 && max === 0 ? 1 : Math.max(0, max);
     const dy = tickStep(high - low, 4),
       y0 = Math.floor(low / dy) * dy,
       y1 = Math.ceil(high / dy) * dy;
@@ -109,7 +135,10 @@ function createFlightCharts(chart, onSeek) {
         txt(pad.l - 8, y(v) + 3, number(v), 'end');
     }
     const dx = tickStep(xEnd, width < 430 ? 4 : 7);
-    for (let t = 0; t <= xEnd + dx * 0.001; t += dx) {
+    const ticks = Math.floor(xEnd / dx + 0.001);
+    for (let i = 0; i <= ticks; i++) {
+      const t = i * dx;
+      if (!Number.isFinite(t)) break;
       svg +=
         '<path d="M' +
         x(t) +
@@ -120,7 +149,7 @@ function createFlightCharts(chart, onSeek) {
         '" stroke="' +
         grid +
         '" opacity=".5" stroke-dasharray="2 5"/>' +
-        txt(x(t), height - 10, number(t) + 's', 'middle');
+        txt(x(t), height - 10, xEnd < 1 ? number(t * 1000) + 'ms' : number(t) + 's', 'middle');
     }
     svg += txt(pad.l - 8, 12, key === 'h' ? 'm' : 'm/s', 'end');
     const d = path(run.rows, key, x, y, width * 2);
