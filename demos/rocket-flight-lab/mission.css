@@ -1,0 +1,591 @@
+.mission-views {
+  display: grid;
+  grid-template-columns: minmax(0, 1.44fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.mission-view {
+  position: relative;
+  height: clamp(300px, 26vw, 440px);
+  isolation: isolate;
+  overflow: hidden;
+  background: #131c25;
+}
+.mission-view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.mission-view canvas:active {
+  cursor: grabbing;
+}
+.mission-view .camera-corners {
+  pointer-events: none;
+}
+.mission-view::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #0005, transparent 22%, transparent 70%, #03091085);
+  z-index: 0;
+}
+.mission-view > .cam-label,
+.mission-view > .view-tools,
+.mission-view > .scene-caption,
+.mission-view > .map-legend,
+.mission-view > .nasa-credit,
+.mission-view > .scene-button {
+  z-index: 1;
+}
+.mission-view > .cam-label {
+  font-size: 10px;
+}
+.view-tools {
+  position: absolute;
+  right: 18px;
+  top: 17px;
+  display: flex;
+  gap: 2px;
+}
+.view-tools button,
+.scene-button {
+  display: grid;
+  place-items: center;
+  border: 1px solid #a6bbca45;
+  background: #10171dc9;
+  color: #ecf4f6;
+  border-radius: 4px;
+}
+.view-tools button {
+  width: 27px;
+  height: 27px;
+}
+.view-tools button:hover,
+.scene-button:hover {
+  background: #39434d;
+}
+.view-tools .icon {
+  height: 13px;
+  width: 13px;
+}
+.view-panel.expanded {
+  position: fixed;
+  inset: 8px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 0 100vmax #080a0de6;
+}
+.view-panel.expanded .mission-view {
+  height: auto;
+  flex: 1;
+}
+body:has(.view-panel.expanded) {
+  overflow: hidden;
+}
+.mode-select,
+.path-toggle,
+.timeline-top h2,
+.reference-panel summary,
+.reference-panel summary span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mode-select {
+  position: relative;
+}
+.mode-select select,
+.path-toggle,
+.scene-button {
+  font:
+    600 13px Barlow,
+    system-ui,
+    sans-serif;
+}
+.mode-select select,
+.path-toggle {
+  color: var(--ink);
+  background: #242b31;
+  border: 1px solid #384149;
+  border-radius: 5px;
+  padding: 5px 10px;
+}
+.mode-select select {
+  appearance: none;
+  padding-right: 27px;
+}
+.mode-select .icon {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  width: 13px;
+}
+.path-toggle .icon {
+  width: 14px;
+  height: 14px;
+}
+.path-toggle[aria-pressed='false'] {
+  color: var(--muted);
+  background: #101519;
+}
+.scene-button {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  padding: 7px 11px;
+}
+.scene-button[aria-pressed='true'] {
+  border-color: var(--orange);
+  color: #ffad88;
+}
+.map-legend {
+  display: flex;
+  gap: 13px;
+  position: absolute;
+  left: 21px;
+  bottom: 18px;
+  color: #dce4e8;
+  font: 10px var(--mono);
+}
+.map-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-legend b {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+.map-legend span + span b {
+  background: var(--mint);
+}
+.nasa-credit {
+  position: absolute;
+  right: 19px;
+  bottom: 17px;
+  color: #c5d0d8;
+  font-size: 11px;
+}
+.renderer-status {
+  color: var(--muted);
+  margin: 8px 0;
+  font-size: 13px;
+}
+.timeline-panel,
+.mission-details,
+.reference-panel {
+  margin-top: 18px;
+}
+.timeline-panel {
+  padding: 17px 20px 13px;
+}
+.timeline-top,
+.mission-transport {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.timeline-top h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.timeline-top h2 .icon,
+.reference-panel summary span .icon {
+  color: var(--orange);
+}
+.mission-transport {
+  margin: 12px 0 13px;
+}
+.mission-clock,
+.end-clock {
+  font: 12px var(--mono);
+}
+.end-clock {
+  color: var(--muted);
+}
+.mission-transport .square {
+  flex: none;
+}
+.mission-transport input {
+  width: 100%;
+  min-width: 25px;
+  accent-color: var(--orange);
+  cursor: pointer;
+}
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-top: 1px solid var(--edge);
+}
+.chapters button {
+  border-radius: 0;
+  position: relative;
+  text-align: left;
+  padding: 11px 7px 3px 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.chapters button:hover,
+.chapters [aria-current] {
+  color: var(--ink);
+}
+.chapters [aria-current]::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 15%;
+  height: 2px;
+  background: var(--orange);
+}
+.chapters small {
+  display: block;
+  font: 9px var(--mono);
+  color: var(--faint);
+  margin-bottom: 4px;
+}
+.chapters [aria-current] small {
+  color: var(--orange);
+}
+.mission-details {
+  display: grid;
+  grid-template-columns: 1.44fr 1fr;
+  gap: 18px;
+}
+.mission-copy {
+  padding: 17px 20px 10px;
+}
+.mission-copy h3 {
+  font-weight: 600;
+  font-size: 21px;
+  letter-spacing: -0.35px;
+}
+.mission-copy p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 6px;
+}
+.stage-state,
+.record-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.stage-state {
+  padding: 4px 20px 16px;
+  gap: 10px;
+}
+.stage-state dt,
+.record-grid dt {
+  font: 9px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: var(--muted);
+}
+.stage-state dd {
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 3px;
+}
+.record-grid {
+  padding: 14px 20px;
+  gap: 14px;
+}
+.record-grid dd {
+  font: 20px var(--mono);
+  margin-top: 3px;
+}
+.record-grid small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.reference-panel {
+  margin-bottom: 24px;
+}
+.reference-panel summary {
+  padding: 16px 20px;
+  justify-content: space-between;
+  font-weight: 600;
+  list-style: none;
+}
+.reference-panel summary::-webkit-details-marker {
+  display: none;
+}
+.reference-panel summary > .icon {
+  width: 14px;
+}
+.reference-panel[open] summary > .icon {
+  transform: rotate(180deg);
+}
+.reference-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 25px;
+  padding: 5px 20px 20px;
+  font-size: 14px;
+}
+.reference-grid h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.reference-grid p {
+  color: var(--muted);
+  margin: 7px 0;
+}
+.reference-grid a {
+  display: block;
+  color: var(--orange);
+  font-size: 13px;
+  margin-top: 5px;
+}
+@media (max-width: 900px) {
+  .mission-views,
+  .mission-details {
+    gap: 12px;
+    grid-template-columns: 1.2fr 1fr;
+  }
+  .view-tools {
+    top: 13px;
+    right: 12px;
+  }
+  .view-tools button {
+    width: 25px;
+    height: 25px;
+  }
+  .mission-view > .cam-label {
+    left: 16px;
+    top: 18px;
+    font-size: 8px;
+  }
+  .map-legend {
+    left: 15px;
+    gap: 7px;
+  }
+  .nasa-credit {
+    right: 13px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 720px) {
+  .mission-views,
+  .mission-details,
+  .reference-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .mission-view {
+    height: clamp(260px, 65vw, 355px);
+  }
+  .chapters {
+    display: flex;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .chapters button {
+    min-width: 91px;
+    flex: 1;
+  }
+  .timeline-panel {
+    padding: 14px;
+  }
+  .reference-grid {
+    gap: 18px;
+  }
+  .mission .intro {
+    padding-top: 20px;
+  }
+  .mission .intro h1 {
+    font-size: clamp(35px, 8.9vw, 49px);
+  }
+  .view-tools button {
+    width: 29px;
+    height: 29px;
+  }
+  .record-grid {
+    gap: 16px;
+  }
+}
+.mission-view canvas {
+  background-position: center;
+  background-size: cover;
+}
+.earth-poster {
+  background-image: url(assets/posters/earth.webp);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.telemetry-profile #chart {
+  height: 220px;
+}
+.data-transport {
+  padding: 10px 20px 0;
+  border-top: 1px solid var(--edge);
+  margin-bottom: 12px;
+}
+.data-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 18px;
+  margin-top: 18px;
+}
+.data-grid .record-grid dd {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.table-wrap {
+  overflow: auto;
+  padding: 8px 16px;
+}
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font: 12px var(--mono);
+}
+.table-wrap td,
+.table-wrap th {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--edge);
+}
+.table-wrap th {
+  font: 600 12px Barlow;
+  color: var(--muted);
+}
+.table-wrap [aria-current] {
+  color: var(--orange);
+  background: #ff885812;
+}
+#dataMessage:not(:empty) {
+  margin: 0 0 14px;
+  color: #ffbd9d;
+}
+#fileInfo {
+  overflow-wrap: anywhere;
+}
+.data-transport .mission-clock {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .data-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-wrap {
+    padding-inline: 8px;
+  }
+}
+.mission-view .globe-window canvas {
+  image-rendering: auto;
+}
+.world-options {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.world-readout {
+  padding: 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: var(--muted);
+  font: 10px/1.45 var(--mono);
+  border-top: 1px solid var(--edge);
+}
+#views > .view-panel {
+  display: flex;
+  flex-direction: column;
+}
+#views .mission-view {
+  flex: auto;
+  min-height: clamp(300px, 26vw, 440px);
+}
+#views .view-panel.expanded .mission-view {
+  flex: 1;
+}
+.track-panel {
+  margin-top: 18px;
+}
+.reference-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+@media (max-width: 940px) {
+  .world-options .path-toggle {
+    font-size: 0;
+    gap: 0;
+    padding: 7px;
+  }
+  .world-options .path-toggle .icon {
+    width: 13px;
+  }
+}
+@media (max-width: 720px) {
+  .reference-grid {
+    grid-template-columns: 1fr;
+  }
+  #views .mission-view {
+    min-height: 260px;
+  }
+  .mission-views,
+  .mission-details {
+    grid-template-columns: 1fr;
+  }
+}
+.geo-label {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  transform: translate(6px, -55%);
+  color: #ffcbab;
+  background: #14191ddd;
+  border: 1px solid #88654d;
+  border-radius: 3px;
+  padding: 2px 4px;
+  font: 8px var(--mono);
+  letter-spacing: 0.5px;
+}
+.timeline-links {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.timeline-links .icon-text {
+  font-size: 12px;
+}
+.timeline-links .icon {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 480px) {
+  .timeline-links .micro {
+    display: none;
+  }
+  .mission-view > .cam-label {
+    left: 14px;
+  }
+  .world-readout {
+    font-size: 9px;
+  }
+  .world-options {
+    gap: 4px;
+  }
+}
+#views .view-panel.expanded .mission-view {
+  min-height: 100px;
+}
+.view-panel.expanded .timeline-panel {
+  flex: none;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+}

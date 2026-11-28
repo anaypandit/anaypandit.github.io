@@ -1,35 +1,40 @@
 # Rocket Flight Lab
 
-**A small simulator for some big questions about flight.**
+An interactive flight deck for **Meridian**, a fictional 21-meter, two-stage vehicle. Explore the full-scale exterior, follow stage separation and booster recovery, and inspect recorded telemetry in your browser.
 
-Explore how thrust, changing mass, gravity, and atmospheric drag shape a rocket's vertical flight.
+**[Open the flight deck](https://anaypandit.github.io/demos/rocket-flight-lab/)** · **[Chase the upper stage above Earth](https://anaypandit.github.io/demos/rocket-flight-lab/?focus=world&camera=upper&at=28)** · **[Project story](https://anaypandit.github.io/projects/rocket-flight-lab/)**
 
-**[Launch the simulator](https://anaypandit.github.io/demos/rocket-flight-lab/)** · **[Project story](https://anaypandit.github.io/projects/rocket-flight-lab/)**
+![Meridian flight deck with vehicle and whole-Earth cameras](preview.png)
 
-![Rocket Flight Lab interface](preview.png)
+## Workspaces
 
-## Explore flight, one change at a time
+- **Orbital mission** synchronizes the director camera, an interactive 3D hangar, a whole-Earth view, and Earth-relative chase cameras. Scrub the replay, jump to a chapter, follow either stage, or inspect the exploded assembly. A view link preserves the selected Earth camera and time.
+- **Telemetry** opens a local CSV or a clearly labeled simulated example. The chart, sample table, and optional geographic view share a clock. The last import stays in the device’s browser database until replaced or cleared.
+- **Vertical lab** runs the original single-stage RK4 model with adjustable vehicle inputs, playback, pinned comparisons, CSV export, and numerical checks.
 
-Adjust the vehicle, launch a simulation, and see how the flight changes.
+## How geographic playback works
 
-- Change mass, thrust, burn duration, drag, and reference area.
-- Follow altitude and vertical velocity through launch, engine cutoff, and descent.
-- Play back a flight or scrub through its timeline.
-- Pin a run to compare different scenarios.
-- Export the simulated flight data as CSV.
+The Earth and both vehicle stages share an Earth-fixed coordinate frame. Surface geometry uses the WGS 84 ellipsoid. The chase cameras render the exterior in meters. Whole Earth enlarges vehicle symbols for visibility. Globe path positions retain their geographic scale.
 
-**Try an experiment:** run the default flight, pin it, then turn drag off and compare the predicted peak altitude.
+Meridian uses the approximate Falcon 1 length and body diameters documented by NASA. Its exterior, recovery hardware, and mission are fictional. Ascent and recovery use authored geographic positions on a compressed clock. The final upper-stage coast uses an analytic circular two-body solution with Earth rotation. The director camera stages the same chapters in scenic sets. The world view displays the geographic frame. The project has no hardware connection or real-flight validation.
 
-## Behind the flight
+## Bring a recording
 
-The simulator uses a simplified model of a single-stage rocket moving vertically. It accounts for changing propellant mass, thrust, gravity, and atmospheric drag, then turns the calculated flight into interactive graphs and playback.
+Use the required CSV headers `time_s`, `altitude_m`, and `vertical_velocity_m_s`. Source time must increase. The viewer also recognizes the additional channels exported by Vertical Lab. To place a recording on Earth, supply `latitude_deg`, `longitude_deg`, and `ellipsoid_height_m` for each sample. Ellipsoid height and the instrument altitude channel can use different datums. Position interpolates between observations. Recorded tracks use a vertical reference attitude. File processing stays local.
 
-Built with **HTML, CSS, and JavaScript**.
+## Run locally
 
-## About the project
+Serve the repository using a static HTTP server, for example `python3 -m http.server 8000`. Open `http://localhost:8000` in a browser. Three.js, fonts, imagery, and fallback stills are bundled. No API key or build step is required.
 
-Created as an independent educational project by **Anay Pandit**, exploring aerospace engineering through simulation. The initial interface and simulation were developed with **Codex assistance**.
+Run `node physics.test.cjs` and `node --test mission.test.mjs` with Node.js 22.7 or newer. The suites cover the vertical model, coordinate conversion, coast conservation, stage continuity, and recording import.
 
-The model is for learning and experimentation. It does not include wind, attitude, staging, parachutes, or orbital motion, and has not been validated against a real flight.
+## Research and credits
 
-[Explore more of Anay's work](https://anaypandit.github.io/)
+- Vehicle scale comes from NASA’s Wallops assessment, Appendix A. [NASA vehicle specifications](https://www.nasa.gov/wp-content/uploads/2025/04/expansion-wff-launch-range-final-ea-fonsi.pdf)
+- Recovery and staging references describe Falcon 9 operations. [NASA spacecraft and vehicle guide](https://www.nasa.gov/wp-content/uploads/2021/07/spacex_spacecraft_and_vehicle_guide.pdf) · [NASA Crew-6 ocean landing](https://www.nasa.gov/blogs/commercialcrew/2023/03/02/stage-1-successfully-lands-on-spacex-drone-ship/)
+- Earth surface and cloud imagery comes from the archival Blue Marble collection, NASA Goddard Space Flight Center and NASA Earth Observatory. Imagery by Reto Stöckli with ocean color and compositing contributions by Robert Simmon. [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)
+- Earth dimensions, nominal rotation rate, and gravitational parameter follow NGA’s WGS 84 defining parameters. [NGA World Geodetic System 1984](https://earth-info.nga.mil/?dir=wgs84&action=wgs84)
+- The 3D renderer uses Three.js r160 under its included MIT license. Barlow and IBM Plex Mono ship under their included SIL Open Font Licenses. [Three.js](https://threejs.org/)
+- The high-desert range, ocean environment, and small research rocket and stand in Vertical Lab use AI-generated artwork. The Meridian exterior is original procedural 3D geometry.
+
+Created by Anay Pandit as an independent educational project with Codex assistance.

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0c0f12" />
+    <meta
+      name="description"
+      content="Explore a simulated research rocket on an interactive flight deck with synchronized telemetry, a range camera, and a 3D vehicle inspector."
+    />
+    <title>Vertical lab · Rocket Flight Lab</title>
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="physics.js" defer></script>
+    <script src="inspector.js" defer></script>
+    <script src="charts.js" defer></script>
+    <script src="icons.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#overview">Skip to flight deck</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html"
+          ><img src="assets/mark.svg" width="32" height="32" alt="" />Rocket Flight Lab</a
+        >
+        <nav aria-label="Workspace">
+          <a href="index.html">Orbital mission</a><a href="telemetry.html">Telemetry</a
+          ><a href="lab.html" aria-current="page">Vertical lab</a>
+        </nav>
+        <a class="source" href="https://github.com/anaypandit/rocket-flight-lab"
+          ><i data-icon="github"></i><span>Source</span><i data-icon="external"></i
+        ></a>
+      </div>
+    </header>
+    <main class="shell">
+      <section id="overview" aria-labelledby="page-title">
+        <div class="intro">
+          <div>
+            <div class="eyebrow">
+              <span class="signal-bars" aria-hidden="true"></span> Mission control
+            </div>
+            <h1 id="page-title">Vertical flight lab</h1>
+            <p class="intro-meta">
+              <span class="vehicle-id">RFL–01</span><span class="meta-divider"></span>Single-stage
+              research vehicle
+            </p>
+          </div>
+          <div class="primary-actions">
+            <button class="btn" id="configure"><i data-icon="sliders"></i>Configure</button
+            ><button class="btn primary" id="play">
+              <i data-icon="play"></i><span>Play flight</span>
+            </button>
+          </div>
+        </div>
+        <div class="deck-grid">
+          <section class="panel viewport" aria-labelledby="viewport-title">
+            <header class="panel-head">
+              <h2 id="viewport-title"><i data-icon="focus"></i>Vehicle view</h2>
+              <div class="switcher" aria-label="Vehicle view">
+                <button id="rangeMode" aria-pressed="true"><i data-icon="camera"></i>Range</button
+                ><button id="inspectMode" aria-pressed="false">
+                  <i data-icon="cube"></i>Inspect 3D
+                </button>
+              </div>
+            </header>
+            <div class="scene" id="scene">
+              <div
+                class="range-content"
+                id="rangeView"
+                role="img"
+                aria-label="Illustrated tracking camera following the rocket above a desert range"
+              >
+                <div class="range-sky"></div>
+                <div class="terrain" id="terrain"></div>
+                <img src="assets/stand.webp" class="pad-stand" id="stand" alt="" />
+                <div class="contact-shadow" id="shadow"></div>
+                <div class="rocket" id="rocket">
+                  <div class="plume" id="plume" hidden></div>
+                  <img src="assets/vehicle.webp" alt="" draggable="false" />
+                </div>
+              </div>
+              <div class="inspect-content" id="inspectView" hidden>
+                <canvas
+                  id="inspector"
+                  tabindex="0"
+                  aria-label="3D vehicle inspector. Drag or use arrow keys to orbit. Use plus and minus to zoom, or Home to reset."
+                ></canvas>
+                <div class="inspect-controls">
+                  <button id="zoomOut" aria-label="Zoom out"><i data-icon="minus"></i></button
+                  ><button id="zoomIn" aria-label="Zoom in"><i data-icon="plus"></i></button
+                  ><button id="resetCamera" aria-label="Reset camera"><i data-icon="reset"></i></button>
+                </div>
+              </div>
+              <div class="scene-overlay">
+                <div class="cam-label">
+                  <span class="cam-dot"></span><span id="cameraName">CAM 01 / RANGE</span>
+                </div>
+                <div class="camera-corners" aria-hidden="true"></div>
+                <div class="scene-caption">
+                  <div class="micro" id="sceneKicker">Flight phase</div>
+                  <strong id="phase">On pad</strong>
+                </div>
+                <div class="camera-scale" aria-hidden="true"><span>+</span><b></b><span>+</span></div>
+              </div>
+            </div>
+            <div class="transport">
+              <button class="transport-play" id="transportPlay" aria-label="Play flight">
+                <i data-icon="play"></i>
+              </button>
+              <span class="clock" id="clock">T+ 00:00.00</span
+              ><label for="scrub" class="sr-only">Flight time</label
+              ><input id="scrub" type="range" min="0" max="1" step="any" value="0" />
+              <label class="speed-select"
+                ><span class="sr-only">Playback speed</span
+                ><select id="rate">
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option></select
+                ><i data-icon="down"></i
+              ></label>
+            </div>
+          </section>
+          <section class="panel telemetry" aria-labelledby="telemetry-title">
+            <header class="panel-head">
+              <h2 id="telemetry-title"><i data-icon="activity"></i>Telemetry</h2>
+              <span class="status-chip"><b></b>Simulated</span>
+            </header>
+            <div class="channels">
+              <div class="channel">
+                <dl>
+                  <dt>Altitude</dt>
+                  <dd><strong id="altitude">0.0</strong><small>m</small></dd>
+                </dl>
+                <svg class="spark" id="spark-h" aria-hidden="true"></svg>
+              </div>
+              <div class="channel">
+                <dl>
+                  <dt>Vertical velocity</dt>
+                  <dd><strong id="velocity">0.0</strong><small>m/s</small></dd>
+                </dl>
+                <svg class="spark" id="spark-v" aria-hidden="true"></svg>
+              </div>
+              <div class="channel">
+                <dl>
+                  <dt>Vehicle mass</dt>
+                  <dd><strong id="mass">5.00</strong><small>kg</small></dd>
+                </dl>
+                <svg class="spark" id="spark-m" aria-hidden="true"></svg>
+              </div>
+              <div class="channel">
+                <dl>
+                  <dt>Net acceleration</dt>
+                  <dd><strong id="accel">0.0</strong><small>m/s²</small></dd>
+                </dl>
+                <svg class="spark" id="spark-a" aria-hidden="true"></svg>
+              </div>
+            </div>
+            <div class="propellant">
+              <div><span>Propellant remaining</span><strong id="fuelValue">100%</strong></div>
+              <progress id="fuelMeter" max="100" value="100" aria-label="Propellant remaining">
+                100%
+              </progress>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section id="analysis" class="analysis-grid" aria-label="Flight analysis">
+        <section class="panel profile">
+          <header class="panel-head">
+            <h2><i data-icon="chart"></i>Flight profile</h2>
+            <button class="icon-text" id="csv"><i data-icon="download"></i>Export CSV</button>
+          </header>
+          <div class="plot-head">
+            <div class="switcher" aria-label="Chart quantity">
+              <button id="altPlot" aria-pressed="true">Altitude</button
+              ><button id="velPlot" aria-pressed="false">Velocity</button>
+            </div>
+            <div class="plot-legend">
+              <span><b></b>Current</span><span id="pinnedLegend" hidden><b></b>Pinned</span>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg
+              id="chart"
+              role="img"
+              aria-label="Altitude in meters against mission time in seconds"
+            ></svg>
+          </div>
+          <div class="summary-strip">
+            <div><span id="peakLabel">Apogee</span><strong id="apogee">—</strong><small>m</small></div>
+            <div><span>Peak speed</span><strong id="speed">—</strong><small>m/s</small></div>
+            <div><span>Run time</span><strong id="duration">—</strong><small>s</small></div>
+            <div><span>Initial T/W</span><strong id="twr">—</strong><small>×</small></div>
+          </div>
+        </section>
+        <section class="panel events">
+          <header class="panel-head">
+            <h2><i data-icon="timeline"></i>Flight events</h2>
+            <span class="micro">Mission time</span>
+          </header>
+          <ol id="eventList" class="event-list"></ol>
+          <p class="event-note" id="status" role="status"></p>
+        </section>
+        <div class="compare">
+          <div>
+            <i data-icon="layers"></i>
+            <div>
+              <h3>Compare flights</h3>
+              <p id="comparison" role="status">
+                Pin this run to compare it with your next configuration.
+              </p>
+            </div>
+          </div>
+          <div class="compare-actions">
+            <button id="pin" class="btn small"><i data-icon="pin"></i><span>Pin run</span></button
+            ><button id="clear" class="icon-text" hidden>Clear</button>
+          </div>
+        </div>
+      </section>
+      <section id="model" class="notes" aria-label="Model notes">
+        <details class="panel">
+          <summary>
+            <span><i data-icon="book"></i>Model notes</span><i data-icon="down"></i>
+          </summary>
+          <div class="detail-body">
+            <p>
+              This educational, single-stage simulation begins at rest on a level pad. The model
+              integrates altitude and vertical velocity every 0.02 seconds using fourth-order
+              Runge–Kutta. Thrust and propellant flow are constant during the burn. Drag opposes motion
+              in both directions.
+            </p>
+            <p>
+              The camera illustrates the flight with a compressed scale. The vehicle artwork and 3D
+              exterior are illustrative. The model omits wind, attitude, staging, parachutes, and orbital
+              motion. It has no real-flight calibration.
+            </p>
+            <p>
+              <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-rocket-equation/"
+                >NASA Glenn · Ideal rocket equation ↗</a
+              >
+            </p>
+          </div>
+        </details>
+        <details class="panel">
+          <summary>
+            <span><i data-icon="check"></i>Numerical verification</span
+            ><span><small id="checkCount"></small><i data-icon="down"></i></span>
+          </summary>
+          <div class="detail-body">
+            <p>These checks use the default vehicle independently of the current configuration.</p>
+            <ul id="checks"></ul>
+          </div>
+        </details>
+      </section>
+    </main>
+    <footer class="footer">
+      <span><img src="assets/mark.svg" alt="" width="19" height="19" />Rocket Flight Lab</span
+      ><a href="https://anaypandit.github.io/projects/rocket-flight-lab/"
+        >Anay Pandit <i data-icon="external"></i
+      ></a>
+    </footer>
+    <dialog id="settings" aria-labelledby="config-title">
+      <form id="config">
+        <div class="dialog-head">
+          <div>
+            <div class="eyebrow">RFL–01</div>
+            <h2 id="config-title">Vehicle configuration</h2>
+          </div>
+          <button class="square" id="closeSettings" type="button" aria-label="Close configuration">
+            <i data-icon="close"></i>
+          </button>
+        </div>
+        <p class="dialog-intro">Adjust the inputs to simulate a new vertical flight.</p>
+        <div class="fields">
+          <label
+            >Dry mass<span class="field"
+              ><input id="dry" type="number" min="0.1" max="100" step="0.1" value="4" required /><span
+                >kg</span
+              ></span
+            ></label
+          >
+          <label
+            >Propellant mass<span class="field"
+              ><input id="prop" type="number" min="0.1" max="100" step="0.1" value="1" required /><span
+                >kg</span
+              ></span
+            ></label
+          >
+          <label
+            >Constant thrust<span class="field"
+              ><input id="thrust" type="number" min="0" max="10000" step="1" value="90" required /><span
+                >N</span
+              ></span
+            ></label
+          >
+          <label
+            >Burn duration<span class="field"
+              ><input id="burn" type="number" min="0.1" max="60" step="0.1" value="5" required /><span
+                >s</span
+              ></span
+            ></label
+          >
+          <label
+            >Reference area<span class="field"
+              ><input id="area" type="number" min="0" max="2" step="0.001" value="0.012" required /><span
+                >m²</span
+              ></span
+            ></label
+          >
+          <label
+            >Drag coefficient<span class="field"
+              ><input id="cd" type="number" min="0" max="3" step="0.01" value="0.5" required /><span
+                >Cd</span
+              ></span
+            ></label
+          >
+        </div>
+        <label class="toggle"><input id="drag" type="checkbox" checked />Include atmospheric drag</label>
+        <p id="error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="icon-text" type="button" id="reset">
+            <i data-icon="reset"></i>Reset inputs</button
+          ><button type="submit" class="btn primary"><i data-icon="play"></i>Run simulation</button>
+        </div>
+      </form>
+    </dialog>
+    <noscript><p class="no-script">Enable JavaScript to run Rocket Flight Lab.</p></noscript>
+  </body>
+</html>
