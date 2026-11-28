@@ -12,6 +12,7 @@ import {
 } from './scene.js';
 import { earthModel, missionPosition } from './world-state.js';
 import { buildVehicle, buildPlatform } from './vehicle.js';
+import { siteSurface } from './site-surface.js';
 const V = (...args) => new T.Vector3(...args),
   rad = Math.PI / 180,
   { a, f } = earthModel,
@@ -119,6 +120,9 @@ export async function createGlobe(canvas, redraw, recording = null) {
   });
   const launch = recording ? null : buildPlatform(false),
     barge = recording ? null : buildPlatform(true);
+  const surfaces = [],
+    chaseFog = new T.FogExp2(daySky, 0),
+    derivatives = renderer.capabilities.isWebGL2 || renderer.extensions.has('OES_standard_derivatives');
   for (const [pad, p] of [
     [launch, sample(0).upper],
     [barge, sample(total).booster],
@@ -126,13 +130,9 @@ export async function createGlobe(canvas, redraw, recording = null) {
     if (pad) {
       pad.position.set(...p.point);
       pad.quaternion.copy(frameAt(p));
-      const ground = new T.Mesh(
-        new T.CircleGeometry(3000, 96),
-        new T.MeshLambertMaterial({ color: pad === launch ? 0x78816c : 0x43667c }),
-      );
-      ground.rotation.x = -Math.PI / 2;
-      ground.position.y = pad === launch ? -1.1 : -1.8;
+      const ground = siteSurface(pad === barge, a, derivatives);
       pad.add(ground);
+      surfaces.push(ground);
       scene.add(pad);
     }
 
@@ -221,6 +221,22 @@ export async function createGlobe(canvas, redraw, recording = null) {
     const darkness = global ? 1 : ease(track.h, 5000, 90000);
     stars.visible = darkness > 0.55;
     renderer.setClearColor(skyColor.copy(daySky).lerp(spaceSky, darkness), 1);
+    scene.fog = global || recording || track.h >= 20000 ? null : chaseFog;
+    if (scene.fog) {
+      chaseFog.color.copy(skyColor);
+      chaseFog.density = 0.00012 * (1 - ease(track.h, 1000, 20000));
+    }
+    const detail = global ? 0 : 1 - ease(track.h, 3500, 16000);
+    for (const ground of surfaces) {
+      ground.visible = detail > 0;
+      if (!ground.visible) continue;
+      const uniforms = ground.material.uniforms;
+      ground.worldToLocal(uniforms.eye.value.copy(camera.position));
+      uniforms.clock.value = t;
+      uniforms.haze.value.copy(skyColor);
+      uniforms.density.value = scene.fog ? chaseFog.density : 0;
+      uniforms.detail.value = detail;
+    }
     drawScene(renderer, scene, camera);
     const base = vehicle.booster.position,
       tip = m.attached ? vehicle.booster : vehicle.upper;
@@ -250,6 +266,7 @@ export async function createGlobe(canvas, redraw, recording = null) {
     });
     map.dispose();
     cloud.dispose();
+    surfaces.forEach((ground) => ground.material.dispose());
   }
   return { render, orbit, dispose };
 }

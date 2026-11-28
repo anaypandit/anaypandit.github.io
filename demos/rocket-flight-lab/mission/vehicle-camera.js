@@ -15,7 +15,7 @@ import {
 const v = (x, y, z) => new T.Vector3(x, y, z);
 function createSky(scene, redraw) {
   const loader = new T.TextureLoader();
-  const range = loader.load(new URL('../assets/range.webp', import.meta.url).href, redraw);
+  const range = loader.load(new URL('../assets/mission-range.webp', import.meta.url).href, redraw);
   const sea = loader.load(new URL('../assets/ocean.webp', import.meta.url).href, redraw);
   const mat = new T.ShaderMaterial({
     side: T.BackSide,

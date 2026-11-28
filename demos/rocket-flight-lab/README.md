@@ -37,6 +37,6 @@ With the local server running on port 8000 and Playwright with Chromium installe
 - Earth surface and cloud imagery comes from the archival Blue Marble collection, NASA Goddard Space Flight Center and NASA Earth Observatory. Imagery by Reto Stöckli with ocean color and compositing contributions by Robert Simmon. [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)
 - Earth dimensions, nominal rotation rate, and gravitational parameter follow NGA’s WGS 84 defining parameters. [NGA World Geodetic System 1984](https://earth-info.nga.mil/?dir=wgs84&action=wgs84)
 - The 3D renderer uses Three.js r160 under its included MIT license. Barlow and IBM Plex Mono ship under their included SIL Open Font Licenses. [Three.js](https://threejs.org/)
-- The high-desert range, ocean environment, and small research rocket and stand in Vertical Lab use AI-generated artwork. The Meridian exterior is original procedural 3D geometry.
+- The director camera uses original AI-generated artwork for its coastal launch range and open-ocean recovery scenes. Vertical Lab uses a separate high-desert range, small research rocket, and stand. The Meridian exterior is original procedural 3D geometry. [Scenic artwork credits and prompts](assets/ARTWORK.md)
 
 Created by Anay Pandit as an independent educational project with Codex assistance.
