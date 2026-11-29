@@ -81,7 +81,14 @@ const coastNotes = {
   'Atmospheric descent': ['Atmospheric descent', 'The entry burn is complete. The booster descends on its grid fins before the final engine relight.', 'atmospheric-descent'],
 };
 const params = new URLSearchParams(location.search);
-let flightMode = params.get('flight') === 'physics' ? 'physics' : 'illustrated';
+const requestedFlight = params.get('flight');
+const hasExplicitFlight = ['physics', 'illustrated'].includes(requestedFlight);
+// Older shared moments omitted the mode and were recorded on the recovery clock.
+const legacyMoment = !requestedFlight && ['at', 'met'].some(key => {
+  const value = params.get(key);
+  return value !== null && value.trim() !== '' && Number.isFinite(Number(value));
+});
+let flightMode = hasExplicitFlight ? requestedFlight : legacyMoment ? 'illustrated' : 'physics';
 const sessionKey = mode => 'rfl-meridian-session-3-' + mode;
 function readSession(key) {
   try {
@@ -100,7 +107,7 @@ function restoreFlight(mode) {
 }
 const saved = restoreFlight(flightMode);
 const rates = [...$('missionRate').options].map(option => Number(option.value));
-let time = Number.isFinite(saved.time) ? Math.min(60, Math.max(0, saved.time)) : 0;
+let time = hasExplicitFlight && Number.isFinite(saved.time) ? Math.min(60, Math.max(0, saved.time)) : 0;
 let rate = 1;
 let showPaths = saved.paths !== false,
   exploded = saved.exploded === true;
@@ -145,13 +152,16 @@ function canDraw(kind) {
 const hasCameraLink = ['camera', 'at', 'met', 'play', 'focus', 'earthPose', 'range', 'mode'].some(key => params.has(key));
 // An explicit flight-mode link may resume that flight's camera. The home page
 // always starts with the Vehicle framing, including visits from older sessions.
-const resumeCamera = ['physics', 'illustrated'].includes(params.get('flight')) && !hasCameraLink && saved.openingOverview !== true;
+const resumeCamera = hasExplicitFlight && !hasCameraLink && saved.openingOverview !== true;
 let worldMode = resumeCamera && ['upper', 'site'].includes(saved.worldMode) ? saved.worldMode : 'booster';
 if (['upper', 'booster', 'site'].includes(params.get('camera'))) worldMode = params.get('camera');
 else if (['upper', 'booster'].includes(params.get('mode'))) worldMode = params.get('mode');
 const savedPose = Array.isArray(saved.earthPose) && saved.earthPose.length === 3 && saved.earthPose.every(Number.isFinite)
   ? saved.earthPose : null;
+// Merely visiting the fresh launch view must not overwrite an earlier flight.
+let sessionEngaged = hasExplicitFlight || legacyMoment;
 function persist() {
+  sessionEngaged = true;
   try {
     const pose = globe?.orbit.state;
     localStorage.setItem(
@@ -258,10 +268,11 @@ function updatePlay() {
   $('playStatus').classList.toggle('running', playing);
 }
 function pause() {
+  const wasPlaying = playing;
   playing = false;
   cancelAnimationFrame(frame);
   updatePlay();
-  persist();
+  if (wasPlaying) persist();
 }
 function seek(seconds) {
   pause();
@@ -278,6 +289,7 @@ function toggle() {
   if (time >= 60) setElapsed(boundsFor(flightMode).start);
   if (expanded === $('vehiclePanel')) expand(expanded);
   playing = true;
+  sessionEngaged = true;
   last = performance.now();
   updatePlay();
   function tick(now) {
@@ -292,6 +304,9 @@ function toggle() {
 }
 function buildChapters() {
   chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
+  const modelLink = $('modelNoteLink');
+  modelLink.textContent = $('flightMode').selectedOptions[0].textContent;
+  modelLink.setAttribute('href', flightMode === 'physics' ? '#physics-notes' : '#recovery-notes');
   chapter = -1;
   const { start, end } = boundsFor(flightMode);
   $('missionTime').min = start;
@@ -305,8 +320,8 @@ function buildChapters() {
   }
 }
 $('chapters').onchange = () => seek(missionSeconds(Number($('chapters').value), flightMode));
-buildChapters();
 $('flightMode').value = flightMode;
+buildChapters();
 $('flightMode').onchange = (e) => {
   pause();
   flightMode = e.target.value;
@@ -390,11 +405,15 @@ for (const button of distanceButtons) button.onclick = () => {
   changeDistance(distance);
 };
 distanceSlider.oninput = () => {
+  sessionEngaged = true;
   stopDistanceMove();
   globe?.orbit.setDistance(cameraLimits.min * (cameraLimits.max / cameraLimits.min) ** (distanceSlider.value / 1000));
 };
 for (const event of ['wheel', 'pointerdown', 'keydown'])
-  $('globeCanvas').addEventListener(event, stopDistanceMove, { passive: true });
+  $('globeCanvas').addEventListener(event, () => {
+    sessionEngaged = true;
+    stopDistanceMove();
+  }, { passive: true });
 $('explode').onclick = () => {
   exploded = !exploded;
   requestDraw();
@@ -402,6 +421,7 @@ $('explode').onclick = () => {
 };
 for (const b of document.querySelectorAll('[data-action]'))
   b.onclick = () => {
+    sessionEngaged = true;
     stopDistanceMove();
     const o = cameras[b.dataset.camera]?.orbit;
     if (o) {
@@ -479,7 +499,7 @@ document
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && expanded) expand(expanded);
 });
-window.addEventListener('pagehide', persist);
+window.addEventListener('pagehide', () => { if (sessionEngaged) persist(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
@@ -540,8 +560,11 @@ function selectSection() {
   }
   placeShareButton();
   updateCameraStatus();
-  if (target === $('references')) $('references').open = true;
-  if (!target || sections.some(([, section]) => target === section)) window.scrollTo(0, 0);
+  if (target?.closest('#references')) {
+    const disclosure = target.closest('details');
+    if (disclosure) disclosure.open = true;
+    target.scrollIntoView({ block: 'start' });
+  } else if (!target || sections.some(([, section]) => target === section)) window.scrollTo(0, 0);
   if (!target && sectionId === 'flight' && params.get('focus') === 'world') expand($('earthPanel'));
   if (!target && sectionId === 'vehicle' && studioLink) expand($('vehiclePanel'));
 }

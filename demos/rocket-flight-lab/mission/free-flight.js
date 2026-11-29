@@ -1,4 +1,5 @@
 import { flightSeconds, launchSite, offsetFix } from './world-state.js';
+import { replayFrame } from './mission-clock.js';
 
 // An unguided planar exhibit. All bodies use the same illustrative acceleration
 // and linear damping. Coordinates are metres east and up in the launch frame.
@@ -30,14 +31,24 @@ function floorHeight(hull, angle) {
 function advance(previous, power, dt, hull) {
   if (previous.grounded) return previous;
   const next = { ...previous };
-  const midAngle = previous.angle + previous.spin * dt / 2;
-  const acceleration = 2 * gravity * power;
-  const ax = airDrag * (airSpeed - previous.vx) - acceleration * Math.sin(midAngle);
-  const ay = -gravity - airDrag * previous.vy + acceleration * Math.cos(midAngle);
-  next.vx += ax * dt;
-  next.vy += ay * dt;
-  next.east += (previous.vx + next.vx) * dt / 2;
-  next.height += (previous.vy + next.vy) * dt / 2;
+  const windAx = airDrag * (airSpeed - previous.vx);
+  const fallAy = -gravity - airDrag * previous.vy;
+  if (power === 0) {
+    // With fixed gravity and wind, coast acceleration decays as exp(-airDrag * t).
+    const velocityIntegral = -Math.expm1(-airDrag * dt) / airDrag;
+    const positionIntegral = (dt - velocityIntegral) / airDrag;
+    next.vx += windAx * velocityIntegral;
+    next.vy += fallAy * velocityIntegral;
+    next.east += previous.vx * dt + windAx * positionIntegral;
+    next.height += previous.vy * dt + fallAy * positionIntegral;
+  } else {
+    const midAngle = previous.angle + previous.spin * dt / 2;
+    const acceleration = 2 * gravity * power;
+    next.vx += (windAx - acceleration * Math.sin(midAngle)) * dt;
+    next.vy += (fallAy + acceleration * Math.cos(midAngle)) * dt;
+    next.east += (previous.vx + next.vx) * dt / 2;
+    next.height += (previous.vy + next.vy) * dt / 2;
+  }
   next.spin = previous.spin * Math.exp(-0.1 * dt);
   next.angle += (previous.spin - next.spin) / 0.1;
   const clearance = next.height - floorHeight(hull, next.angle);
@@ -69,18 +80,25 @@ const frames = [[body(boosterCenter), body(boosterCenter + centerSpacing)]];
 for (let i = 0; i < Math.ceil(flightSeconds(60) / step); i++) {
   frames.push(integrate(frames[i], i * step, step));
 }
+function stagesAt(seconds) {
+  const index = Math.floor(seconds / step), remainder = seconds - index * step;
+  if (!remainder) return frames[index];
+  // First contact can lie inside this step. Once it happens, use the resting
+  // pose from the full step so scrubbing forward cannot move a grounded stage.
+  return integrate(frames[index], index * step, remainder).map((body, stage) =>
+    body.grounded ? frames[index + 1][stage] : body);
+}
 function fix(body) {
   return { ...offsetFix(launchSite, body.east, 0, body.height), grounded: body.grounded };
 }
 export function freeFlightPosition(replayTime) {
   const t = Math.min(60, Math.max(0, replayTime));
   const seconds = flightSeconds(t), attached = seconds < release;
-  const index = Math.floor(seconds / step), remainder = seconds - index * step;
-  const [booster, upper] = remainder ? integrate(frames[index], index * step, remainder) : frames[index];
+  const [booster, upper] = stagesAt(seconds);
   const boosterLight = t >= 3 && !booster.grounded ? boosterInput(seconds) : 0;
   const upperLight = upper.grounded ? 0 : upperInput(seconds);
   const boosterPhase = t < 3 ? 'On launch stand' : attached ? 'Powered ascent'
-    : booster.grounded ? 'Surface contact' : active(seconds, relight) ? 'Boostback burn'
+    : booster.grounded ? 'Surface contact' : active(seconds, relight) ? 'Booster relight'
     : active(seconds, descentPulse) ? 'Descent pulse' : 'Unguided coast';
   const upperPhase = attached ? 'Attached' : upper.grounded ? 'Surface contact'
     : upperLight ? 'Upper-stage firing' : 'Unguided coast';
@@ -91,30 +109,28 @@ export function freeFlightPosition(replayTime) {
   };
 }
 
-// Seek on or just after the event so the selected frame shows it.
-function replayAtOrAfter(seconds) {
-  let lo = 0, hi = 60;
-  for (let i = 0; i < 24; i++) {
-    const mid = (lo + hi) / 2;
-    if (flightSeconds(mid) < seconds) lo = mid;
-    else hi = mid;
-  }
-  const tick = Math.round(hi * 100);
-  return Math.min(60, (tick + (flightSeconds(tick / 100) < seconds ? 1 : 0)) / 100);
-}
 function contactChapter(stage, name) {
   const firstRest = frames.findIndex(pair => pair[stage].grounded);
   if (firstRest < 0) return [];
-  return [[replayAtOrAfter(firstRest * step), name + ' contact', name + ' reaches the surface',
+  let end = firstRest * step, start = end - step;
+  while (end - start > 1e-8) {
+    const mid = (start + end) / 2;
+    if (stagesAt(mid)[stage].grounded) end = mid;
+    else start = mid;
+  }
+  // Shared links retain eight decimal places of elapsed time. Round toward
+  // contact so reopening one selects the same chapter and its resting pose.
+  const elapsed = Math.ceil(end * 1e8) / 1e8;
+  return [[replayFrame(elapsed, 'physics'), name + ' contact', name + ' reaches the surface',
     'Motion stops at the first contact between the stage silhouette and the model surface.']];
 }
 export const freeFlightChapters = [
-  [0, 'On pad', 'On the launch stand', 'Both stages stand on the same centreline. A single engine sits beneath each stage.'],
+  [0, 'On pad', 'On the launch stand', 'Gravity, wind and engine forces determine where each stage comes down.'],
   [3, 'Liftoff', 'Powered ascent', 'The booster lifts the joined stack. A steady crosswind slowly carries it east.'],
   [17, 'Separation', 'Stage separation', 'The latch releases. Both stages carry their ascent velocity into free flight.'],
   [19, 'Free rotation', 'The booster turns', 'An angular impulse at release starts the booster rotating. Passive damping slows the turn.'],
-  [replayAtOrAfter(relight[0]), 'Boostback', 'Boostback burn', 'One fixed engine pulse during the turn reverses the booster’s eastward drift. The resulting coast carries it west.'],
-  [replayAtOrAfter(upperPulse[0]), 'Upper-stage firing', 'Upper-stage engine fires', 'The upper engine adds a pulse along its own axis, then shuts down for the coast.'],
-  [replayAtOrAfter(descentPulse[0]), 'Descent pulse', 'The booster fires during descent', 'The booster fires again as it falls. The stage attitude determines which way the force acts.'],
+  [replayFrame(relight[0], 'physics'), 'Booster relight', 'Booster relight', 'The booster engine fires for a fixed interval as the stage turns.'],
+  [replayFrame(upperPulse[0], 'physics'), 'Upper-stage firing', 'Upper-stage engine fires', 'The upper engine adds a pulse along its own axis, then shuts down for the coast.'],
+  [replayFrame(descentPulse[0], 'physics'), 'Descent pulse', 'The booster fires during descent', 'The booster fires again as it falls. The stage attitude determines which way the force acts.'],
   ...contactChapter(0, 'Booster'), ...contactChapter(1, 'Upper stage'),
 ].sort((a, b) => a[0] - b[0]);

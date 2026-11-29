@@ -6,18 +6,18 @@
     <meta name="theme-color" content="#f5f5ef" />
     <meta
       name="description"
-      content="Watch Meridian clear the tower, turn downrange and return its booster to a separate Cape Canaveral landing pad in one true-scale Earth view."
+      content="Explore the physics of a two-stage rocket over Cape Canaveral, follow an illustrated recovery, and see the data behind the model."
     />
     <title>Meridian flight deck · Rocket Flight Lab</title>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=lc5" />
+    <link rel="stylesheet" href="style.css?v=model-notes" />
     <link rel="stylesheet" href="mission.css?v=timeline-1" />
     <link rel="stylesheet" href="mission/timeline.css?v=timeline-1" />
     <script src="icons.js" defer></script>
     <script type="importmap">
-      {"imports": {"./mission/globe.js": "./mission/globe.js?v=lc5", "./mission/world-state.js": "./mission/world-state.js?v=lc5", "./mission/site-surface.js": "./mission/site-surface.js?v=lc5"}}
+      {"imports": {"./mission/globe.js": "./mission/globe.js?v=model-notes", "./mission/world-state.js": "./mission/world-state.js?v=lc5", "./mission/free-flight.js": "./mission/free-flight.js?v=model-notes", "./mission/site-surface.js": "./mission/site-surface.js?v=lc5"}}
     </script>
-    <script type="module" src="mission/deck.js?v=lc5"></script>
+    <script type="module" src="mission/deck.js?v=model-notes"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to main content</a>
@@ -25,7 +25,7 @@
       <div class="mast-inner">
         <a class="brand" href="./"><img src="assets/mark.svg" width="31" height="31" alt="" />Rocket Flight Lab</a>
         <nav class="section-nav" aria-label="Explore Meridian">
-          <a href="#flight" aria-current="location">Flight deck</a><a href="#vehicle">Vehicle</a><a href="#site">Launch site</a>
+          <a href="#flight" aria-current="location">Flight deck</a><a href="#vehicle">Vehicle</a><a href="#site">Site &amp; model</a>
         </nav>
         <a class="source-link" aria-label="Rocket Flight Lab on GitHub" href="https://github.com/anaypandit/rocket-flight-lab"><i data-icon="github"></i><span>GitHub</span></a>
       </div>
@@ -38,7 +38,7 @@
             <h1 id="mission-title">Meridian</h1>
           </div>
           <button class="btn primary" id="quickPlay" aria-label="Play mission" title="Play mission"><i data-icon="play"></i></button>
-          <p class="mission-intro">Flight simulation<span>LC-5 · Cape Canaveral</span></p>
+          <p class="mission-intro"><a id="modelNoteLink" href="#physics-notes">Unguided physics</a><span>LC-5 · Cape Canaveral</span></p>
         </header>
         <div class="flight-layout">
           <div class="viewer-wrap">
@@ -88,7 +88,7 @@
             </div>
             <a
               class="nasa-credit"
-              href="https://github.com/anaypandit/rocket-flight-lab/blob/main/assets/ARTWORK.md"
+              href="#imagery-notes"
               >Earth imagery</a
             >
           </div>
@@ -130,9 +130,9 @@
         <div class="timeline-top">
           <h2 id="timelineTitle">Timeline</h2>
           <div class="timeline-links">
-            <a class="icon-text" id="recoveryLink" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=418&amp;range=65&amp;rate=1&amp;play=1" hidden>Watch the pad landing</a>
+            <a class="icon-text" id="recoveryLink" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=418&amp;range=65&amp;rate=1&amp;play=1" hidden>Watch illustrated landing</a>
             <label class="mode-select"><span class="sr-only">Flight model</span><select id="flightMode">
-              <option value="illustrated">Recovery replay</option><option value="physics">Unguided physics</option>
+              <option value="physics">Unguided physics</option><option value="illustrated">Illustrated recovery</option>
             </select><i data-icon="down"></i></label>
             <button class="icon-text" id="shareView" title="Copy view link"><i data-icon="link"></i>Copy view link</button>
           </div>
@@ -140,10 +140,10 @@
         <div class="mission-transport">
           <button class="square" id="miniPlay" aria-label="Play mission"><i data-icon="play"></i></button>
           <div class="transport-clock">
-            <span id="missionClock">−00:03</span><span aria-hidden="true">/</span><span id="endClock">11:32</span>
+            <span id="missionClock">−00:03</span><span aria-hidden="true">/</span><span id="endClock">07:17</span>
           </div>
           <label for="missionTime" class="sr-only">Mission time</label>
-          <input type="range" id="missionTime" min="-3" max="692" value="-3" step=".01" />
+          <input type="range" id="missionTime" min="-3" max="437" value="-3" step=".01" />
           <label class="event-select">
             <i data-icon="timeline"></i>
             <span class="sr-only">Flight event</span><select id="chapters"></select><i data-icon="down"></i>
@@ -225,15 +225,16 @@
         </div>
       </section>
       <section class="exhibit site-section" id="site" hidden aria-labelledby="regionTitle">
-        <header class="section-heading"><h2 id="regionTitle">Launch site</h2><span class="section-meta">Florida / Space Coast</span></header>
+        <header class="section-heading"><h1 id="regionTitle">Site &amp; model</h1></header>
         <div class="site-layout">
           <div class="site-copy">
-            <h3>Launch Complex 5</h3>
-            <p>Meridian stands at the historic Cape Canaveral pad where Alan Shepard launched in 1961.</p>
-            <p class="site-note"><a href="https://en.wikipedia.org/wiki/List_of_Cape_Canaveral_and_Merritt_Island_launch_sites#Repurposed_sites">28.43944° N, 80.57333° W</a>. The tower and the recovery pad 190 metres northeast are part of the simulation.</p>
+            <h2>Launch Complex 5</h2>
+            <p>In 1961, Alan Shepard lifted off from this pad at Cape Canaveral. Its published coordinates anchor Meridian and the map pin to the same point on Earth.</p>
+            <p class="site-coordinate"><a href="https://en.wikipedia.org/wiki/List_of_Cape_Canaveral_and_Merritt_Island_launch_sites#Repurposed_sites">28.43944° N, 80.57333° W</a></p>
+            <p>The modeled tower stands at the retired pad. The recovery apron is a design choice, about 190 metres northeast of the tower.</p>
             <div class="site-views">
-              <a class="text-link" href="?focus=world&amp;camera=site&amp;met=-3&amp;earthPose=0,1.55,35000"><i data-icon="globe"></i>Explore Cape imagery</a>
-              <a class="text-link" href="?focus=world&amp;camera=site&amp;met=-3&amp;range=400"><i data-icon="focus"></i>View both pads</a>
+              <a class="text-link" href="?flight=physics&amp;focus=world&amp;camera=site&amp;met=-3&amp;earthPose=0,1.55,35000"><i data-icon="globe"></i>Explore Cape imagery</a>
+              <a class="text-link" href="?flight=physics&amp;focus=world&amp;camera=site&amp;met=-3&amp;range=400"><i data-icon="focus"></i>View both pads</a>
             </div>
           </div>
           <figure class="region-figure">
@@ -246,36 +247,48 @@
             <figcaption><span>North up · 28 Nov 2024</span><a href="https://worldview.earthdata.nasa.gov/?v=-81.14,28.263,-80.205,28.693&amp;t=2024-11-28&amp;l=HLS_S30_Nadir_BRDF_Adjusted_Reflectance">NASA HLS / Sentinel-2</a></figcaption>
           </figure>
         </div>
-      </section>
-      <div class="deck-footer">
-        <details class="reference-panel" id="references">
-          <summary>Model notes &amp; sources <i data-icon="down"></i></summary>
-          <div class="reference-grid">
-            <div>
-              <h3>Flight model</h3>
-              <p>Meridian is a fictional rocket with one engine per stage. Its recovery follows NASA’s approximate PACE launch schedule in real time at 1×. The trajectory and the timing of the flip are illustrated. The unguided experiment uses its own model clock.</p>
-              <a id="watchFlight" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=0&amp;range=75&amp;rate=1&amp;play=1">Watch from launch</a>
-              <a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=156&amp;range=65&amp;rate=1&amp;play=1">Watch boostback at T+02:36</a>
-              <a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=418&amp;range=65&amp;rate=1&amp;play=1">Watch the landing burn</a>
-            </div>
-            <div>
-              <h3>How boosters return</h3>
-              <p>PACE’s booster returned to Landing Zone 1 at Cape Canaveral. Boostback turned it toward the Cape, the entry burn slowed its descent, and the landing burn brought it onto its legs. Meridian uses its own illustrated landing site.</p>
-              <a href="https://science.nasa.gov/blogs/pace/2024/02/08/key-milestones-for-launch-of-tonights-pace-mission-from-florida/">NASA · PACE mission times</a>
-              <a href="https://science.nasa.gov/blogs/pace/2024/02/08/the-falcon-9-sticks-its-landing/">NASA · PACE landing report</a>
-              <a href="https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=95">SpaceX · Sample flight profiles</a>
-            </div>
-            <div>
-              <h3>Earth imagery</h3>
-              <p>True-color Sentinel-2 satellite imagery shows the Cape at 10 metres per pixel. Near LC-5, the view switches to USDA aerial photography at 30 centimetres per pixel. The rocket and Earth share the same metre scale.</p>
-              <a href="https://ccspacemuseum.org/artifacts/launch-complex-5-6-launch-pads/">Museum · Historic Pad 5</a>
-              <a href="https://github.com/anaypandit/rocket-flight-lab/blob/main/assets/ARTWORK.md">Imagery sources and dates</a>
-              <a href="https://earth-info.nga.mil/?dir=wgs84&amp;action=wgs84">WGS 84 reference frame</a>
-            </div>
+        <section id="references" class="model-notes" aria-labelledby="notes-title">
+          <header class="notes-intro">
+            <h2 id="notes-title">Model notes &amp; sources</h2>
+            <p>Where the numbers come from, how the stages move, and what the imagery shows at each scale.</p>
+          </header>
+          <div class="note-list">
+            <details id="physics-notes">
+              <summary><h3>How the flight is calculated</h3><i data-icon="down"></i></summary>
+              <div class="note-body">
+                <p>Unguided physics follows a 21-metre concept rocket with one engine per stage. Both stages rise together. After release, each carries its velocity forward and responds independently to gravity, wind and any scheduled engine firing.</p>
+                <p>The calculation runs in a vertical plane pointing east from the pad. Gravity stays constant, and air resistance is proportional to speed relative to a steady wind. The model advances in eighths of a second and uses the exact solution for engine-off motion under those assumptions. A stage stops when its outline first touches the surface.</p>
+                <p>Engine inputs and wind are assumed. Mass loss, changing air density and landing guidance are outside this model. Aiming the camera at the landing pad has no effect on either stage. At 1×, one second on the mission clock takes one second to watch.</p>
+                <div class="note-links"><a href="?flight=physics&amp;met=-3">Open unguided flight</a><a href="https://github.com/anaypandit/rocket-flight-lab/blob/main/mission/free-flight.js">Physics code</a><a href="https://github.com/anaypandit/rocket-flight-lab/blob/main/tests/free-flight.test.mjs">Model checks</a></div>
+              </div>
+            </details>
+            <details id="recovery-notes">
+              <summary><h3>Where the recovery timing comes from</h3><i data-icon="down"></i></summary>
+              <div class="note-body">
+                <p>The illustrated recovery borrows approximate event times from NASA’s PACE launch on 8 February 2024. In that schedule, separation comes at T+02:23, boostback begins at T+02:36 and the booster lands at T+07:32. Boostback starts the return toward the Cape, the entry burn slows the descent, and the landing burn ends at touchdown. The actual Falcon 9 flew from Space Launch Complex 40 and landed at Landing Zone 1.</p>
+                <p>Meridian’s ascent, flip, powered return and approach to orbit follow authored curves. NASA’s schedule supplies no position history for this fictional vehicle. A short interval after separation uses gravity, and the final 72 seconds follow an assumed circular orbit around a rotating Earth.</p>
+                <div class="note-links"><a href="https://science.nasa.gov/blogs/pace/2024/02/08/key-milestones-for-launch-of-tonights-pace-mission-from-florida/">NASA event schedule</a><a href="https://science.nasa.gov/blogs/pace/2024/02/08/the-falcon-9-sticks-its-landing/">NASA landing report</a><a href="https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=95">SpaceX flight profiles</a></div>
+                <div class="note-links replay-links"><a id="watchFlight" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=0&amp;range=75&amp;rate=1&amp;play=1">Watch from launch</a><a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=156&amp;range=65&amp;rate=1&amp;play=1">Boostback</a><a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=418&amp;range=65&amp;rate=1&amp;play=1">Landing burn</a></div>
+              </div>
+            </details>
+            <details id="imagery-notes">
+              <summary><h3>From source images to the globe</h3><i data-icon="down"></i></summary>
+              <div class="note-body">
+                <p>NASA’s Blue Marble supplies the globe. Zooming toward Florida brings in regional NASA imagery, then a true-color Sentinel-2 satellite scene of the Cape. Near the pad, USDA aerial photographs resolve individual roads and aprons.</p>
+                <dl class="image-sources">
+                  <div><dt>Cape peninsula</dt><dd><a href="https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_17RNM_20241128_0_L2A">Sentinel-2A</a> · 28 Nov 2024 · 10 m/pixel</dd></div>
+                  <div><dt>Pad and grounds</dt><dd><a href="https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/fl_m_2808036_nw_17_030_20250730">USDA NAIP</a> · 30 Jul 2025 · 30 cm/pixel</dd></div>
+                </dl>
+                <p>The Cape images were cropped and reprojected to north-up latitude and longitude. Their geographic edges place them on the WGS 84 ellipsoid. Earth and the rocket share a metre scale. At globe distance the rocket is smaller than a pixel, so a label marks its position.</p>
+                <div class="note-links"><a href="https://github.com/anaypandit/rocket-flight-lab/blob/main/assets/ARTWORK.md">Imagery credits and processing</a><a href="https://earth-info.nga.mil/index.php?action=wgs84&amp;dir=wgs84">WGS 84 definition</a><a href="https://ccspacemuseum.org/artifacts/launch-complex-5-6-launch-pads/">Historic pad photographs</a></div>
+              </div>
+            </details>
           </div>
-        </details>
+        </section>
+      </section>
+      <footer class="deck-footer">
         <a class="footer-credit" href="https://anaypandit.github.io/projects/rocket-flight-lab/">Project story · Anay Pandit</a>
-      </div>
+      </footer>
     </main>
     <noscript><p>Enable JavaScript to replay the mission and move the 3D camera.</p></noscript>
   </body>

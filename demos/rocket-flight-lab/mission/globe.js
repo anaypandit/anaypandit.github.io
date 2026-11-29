@@ -93,14 +93,22 @@ function trace(parent, samples, key, color) {
   }));
   whole.computeLineDistances();
   const traveled = new T.Line(geometry.clone(), new T.LineBasicMaterial({ color, transparent: true, depthWrite: false }));
+  const positions = traveled.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
+  let previousTip = 0;
   // The air tracks sit in front of the transparent photographic overlays.
   // Depth testing still hides them behind the Earth and solid vehicle meshes.
   whole.renderOrder = traveled.renderOrder = skyOrder + 2;
   parent.add(whole, traveled);
-  return (time, opacity) => {
+  return (time, opacity, currentPoint) => {
     whole.material.opacity = opacity * 0.45;
     traveled.material.opacity = opacity;
-    traveled.geometry.setDrawRange(0, Math.floor(clamp(time / 60) * 300) + 1);
+    // Keep the sampled route intact behind the moving endpoint, even on a seek.
+    const tip = Math.ceil(clamp(time / 60) * (points.length - 1));
+    if (tip !== previousTip) positions.copyAt(previousTip, geometry.attributes.position, previousTip);
+    positions.setXYZ(tip, currentPoint[0] - origin.x, currentPoint[1] - origin.y, currentPoint[2] - origin.z);
+    positions.needsUpdate = true;
+    traveled.geometry.setDrawRange(0, tip + 1);
+    previousTip = tip;
   };
 }
 
@@ -295,8 +303,8 @@ export async function createGlobe(canvas, redraw) {
       if (!traces.has(positionAt)) traces.set(positionAt, flightTraces(cape, positionAt));
       displayedTraces = traces.get(positionAt);
       displayedTraces.group.visible = true;
-      displayedTraces.upper(time, lineOpacity);
-      displayedTraces.booster(time, lineOpacity);
+      displayedTraces.upper(time, lineOpacity, state.upper.point);
+      displayedTraces.booster(time, lineOpacity, state.booster.point);
     }
     drawScene(renderer, scene, camera);
     const projectAnchor = point => {
