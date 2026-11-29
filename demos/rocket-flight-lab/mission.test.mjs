@@ -7,6 +7,7 @@ import {
   circularCoast,
   missionPosition,
   flightSeconds,
+  offsetFix,
   launchSite,
   landingSite,
 } from './mission/world-state.js';
@@ -40,6 +41,26 @@ test('circular coast conserves radius and accounts for Earth rotation over one i
   near(state.lon, -59.55, 1e-9);
   near(state.h, 365000, 1e-6);
 });
+test('the replay clears the tower vertically and tracks the tangent of a curving eastward ascent', () => {
+  const metresPerDegree = 1 / (offsetFix(launchSite, 1, 0, 0).lon - launchSite.lon);
+  const clearance = missionPosition(6);
+  assert.ok(clearance.booster.h > 21);
+  assert.equal(clearance.booster.lon, launchSite.lon);
+  near(clearance.boosterAngle, 0, 1e-12);
+  let previousLean = 0;
+  for (const t of [8, 10, 12, 14, 16]) {
+    const frame = missionPosition(t), before = missionPosition(t - 0.001).booster;
+    const after = missionPosition(t + 0.001).booster;
+    const east = (after.lon - before.lon) * metresPerDegree;
+    const rise = after.h - before.h;
+    const lean = Math.atan2(east, rise);
+    assert.ok(east > 0 && rise > 0 && lean > previousLean);
+    near(-frame.boosterAngle, lean, 1e-6);
+    near(frame.upperAngle, frame.boosterAngle, 1e-12);
+    previousLean = lean;
+  }
+  assert.ok(previousLean > Math.PI / 4);
+});
 test('separation carries ascent velocity into free flight with a small opening gap', () => {
   const split = missionPosition(17);
   assert.deepEqual(split.upper, split.booster);
@@ -56,6 +77,11 @@ test('separation carries ascent velocity into free flight with a small opening g
     const before = (height(17) - height(17 - dt)) / dt;
     const after = (height(17 + dt) - height(17)) / dt;
     assert.ok(Math.abs(after - before) < 2, stage + ' release velocity');
+    const eastSpeed = (begin, end) => {
+      const delta = missionPosition(end)[stage].lon - missionPosition(begin)[stage].lon;
+      return delta / (offsetFix(launchSite, 1, 0, 0).lon - launchSite.lon) / (flightSeconds(end) - flightSeconds(begin));
+    };
+    near(eastSpeed(17 - dt, 17), eastSpeed(17, 17 + dt), 2);
     const mid = 19.5;
     near((height(mid - dt) - 2 * height(mid) + height(mid + dt)) / dt ** 2, -9.80665, 1e-5);
   }
@@ -74,7 +100,18 @@ test('the booster touches down on a separate hardstand, then stays at rest', () 
   assert.equal(landed.legs, 1);
   assert.equal(landed.boosterLight, 0);
   assert.equal(landed.boosterAngle, 0);
-  assert.ok(missionPosition(46.9).booster.h < 0.001);
+  let previousHeight = Infinity;
+  for (const t of [43, 44, 45, 46, 46.9, 46.99999]) {
+    const frame = missionPosition(t);
+    assert.equal(frame.booster.lon, landingSite.lon);
+    assert.equal(frame.booster.lat, landingSite.lat);
+    assert.equal(frame.boosterAngle, 0);
+    assert.equal(frame.legs, 1);
+    assert.ok(frame.booster.h > 0 && frame.booster.h < previousHeight);
+    previousHeight = frame.booster.h;
+  }
+  assert.ok(missionPosition(45).booster.h > 2 && missionPosition(45).booster.h < 15);
+  assert.ok(missionPosition(46.9).booster.h < 0.1);
   assert.ok(landed.upper.h > 0);
 });
 
@@ -84,6 +121,8 @@ test('illustrated boostback and landing have two separate periods of engine ligh
     assert.equal(missionPosition(t).boosterPhase, 'Boostback burn');
     assert.ok(missionPosition(t).boosterLight > 0);
   }
+  assert.ok(missionPosition(26.5).booster.lon > missionPosition(26).booster.lon);
+  assert.ok(missionPosition(29.9).booster.lon < missionPosition(29.5).booster.lon);
   const landing = missionPosition(42);
   assert.equal(landing.boosterPhase, 'Landing burn');
   assert.ok(landing.boosterLight > 0);

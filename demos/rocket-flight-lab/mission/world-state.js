@@ -62,27 +62,29 @@ export function flightSeconds(t) {
   return Math.max(0, t - 3) + 76 * smooth(t, 4, 16) + 205 * smooth(t, 24, 46) + 11 * extraCoast;
 }
 
-// Constant net acceleration is a classroom approximation for the joined stack.
-// The unpowered interval starts from that same position and velocity. Distances
-// are metres and this clock uses model seconds, independently of playback speed.
-const liftAcceleration = 11, driftAcceleration = 2.4, gravity = 9.80665;
-const release = flightSeconds(17), releaseTilt = -0.46;
-function localMotion(seconds, separationSpeed = 0) {
-  const powered = Math.min(seconds, release);
-  let east = 0.5 * driftAcceleration * powered ** 2;
-  let height = 0.5 * liftAcceleration * powered ** 2;
-  if (seconds > release) {
-    const u = seconds - release;
-    east += (driftAcceleration * release - Math.sin(releaseTilt) * separationSpeed) * u;
-    height += (liftAcceleration * release + Math.cos(releaseTilt) * separationSpeed) * u - 0.5 * gravity * u ** 2;
-  }
-  return offsetFix(launchSite, east, 0, height);
+// Draw the exhibit ascent in the local east/up plane. The straight opening
+// clears the tower. A cubic curve then peels east with a continuous tangent.
+const release = flightSeconds(17), turnStart = flightSeconds(6);
+const ascentHeight = 44550, ascentWidth = 32000;
+function ascentArc(seconds) {
+  const up = seconds / release;
+  const across = Math.max(0, seconds - turnStart) / (release - turnStart);
+  const height = ascentHeight * up ** 2, east = ascentWidth * across ** 3;
+  const riseRate = 2 * ascentHeight * up / release;
+  const eastRate = 3 * ascentWidth * across ** 2 / (release - turnStart);
+  return { east, height, eastRate, riseRate, angle: -Math.atan2(eastRate, riseRate) };
+}
+function coastFromArc(arc, elapsed, separationSpeed) {
+  const eastRate = arc.eastRate - Math.sin(arc.angle) * separationSpeed;
+  const riseRate = arc.riseRate + Math.cos(arc.angle) * separationSpeed;
+  return offsetFix(launchSite, arc.east + eastRate * elapsed, 0,
+    arc.height + riseRate * elapsed - 0.5 * 9.80665 * elapsed ** 2);
 }
 
 function blendFix(p, q, across, vertical = across) {
   return location(p.lat + (q.lat - p.lat) * across,
     p.lon + (q.lon - p.lon) * across,
-    p.h + (q.h - p.h) * vertical);
+    p.h * (1 - vertical) + q.h * vertical);
 }
 // Analytic, unpowered circular coast in inertial space. Rotate back to the Earth-fixed frame.
 export function circularCoast(seconds) {
@@ -101,16 +103,21 @@ export function circularCoast(seconds) {
 export function missionPosition(replayTime) {
   const t = Math.min(60, Math.max(0, replayTime));
   const seconds = flightSeconds(t), attached = t < 17;
-  let booster = t <= 3 ? launchSite : localMotion(seconds, -0.65);
-  let upper = attached ? booster : localMotion(seconds, 1.55);
+  const arc = ascentArc(Math.min(seconds, release)), coastTime = Math.max(0, seconds - release);
+  let booster = t <= 3 ? launchSite : coastFromArc(arc, coastTime, -0.65);
+  let upper = attached ? booster : coastFromArc(arc, coastTime, 1.55);
 
   // Powered recovery and orbital insertion are exhibition transitions. No engine,
   // steering command or measured flight trajectory is inferred from these poses.
   if (t >= 47) booster = landingSite;
   else if (t > 26) {
-    const across = smooth(t, 26, 44);
-    const vertical = smooth(t, 38, 47);
-    booster = blendFix(booster, landingSite, across, 1 - (1 - vertical) ** 2);
+    const across = smooth(t, 26, 42);
+    const approach = smooth(t, 35, 43);
+    // Give the close camera four seconds over the hardstand to see the
+    // deployed feet descend to the deck. The last pose has zero vertical speed.
+    const remaining = 47 - t;
+    const finalHeight = remaining ** 2 * (1.35 + 0.42 * remaining);
+    booster = blendFix(booster, { ...landingSite, h: finalHeight }, 1 - (1 - across) ** 5, approach);
   }
   if (t >= 54) upper = circularCoast((t - 54) * 12);
   else if (t > 22) {
@@ -118,13 +125,13 @@ export function missionPosition(replayTime) {
     upper = blendFix(upper, circularCoast(coastSeconds), smooth(t, 22, 54));
   }
 
-  const stackTilt = releaseTilt * smooth(t, 6, 16);
+  const stackTilt = arc.angle;
   // Display attitude is independent of the ballistic centre. Let the booster
   // turn through half a revolution, then show the upright recovery attitude.
   const turn = Math.PI * smooth(t, 19, 26);
   const righting = smooth(t, 29, 37);
   const boosterAngle = (stackTilt + turn) * (1 - righting);
-  const upperAngle = stackTilt - (Math.PI / 2 + releaseTilt) * smooth(t, 24, 52);
+  const upperAngle = stackTilt - (Math.PI / 2 + stackTilt) * smooth(t, 24, 52);
   const boosterPhase = t < 3 ? 'On launch stand' : attached ? 'Powered ascent'
     : t < 19 ? 'Coasting' : t < 26 ? 'Flipping'
     : t < 30 ? 'Boostback burn' : t < 40 ? 'Return coast' : t < 47 ? 'Landing burn' : 'Landed';
@@ -137,6 +144,6 @@ export function missionPosition(replayTime) {
       + 0.85 * smooth(t, 26, 26.15) * (1 - smooth(t, 29.85, 30))
       + 0.48 * smooth(t, 40, 40.2) * (1 - smooth(t, 46.8, 47)),
     upperLight: 0.7 * smooth(t, 22, 23) * (1 - smooth(t, 53, 54)),
-    legs: smooth(t, 40, 45.5), fins: smooth(t, 21, 25), fairing: smooth(t, 25, 29),
+    legs: smooth(t, 40, 43), fins: smooth(t, 21, 25), fairing: smooth(t, 25, 29),
   };
 }

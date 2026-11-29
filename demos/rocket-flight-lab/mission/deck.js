@@ -9,13 +9,13 @@ const illustratedChapters = [
     0,
     'On pad',
     'Launch ready',
-    'Meridian stands on the rectangular launch apron. The circular landing pad lies across the access lane.',
+    'Follow the illustrated flight from the launch tower to the separate circular landing pad.',
   ],
   [
     3,
     'Liftoff',
     'Powered ascent',
-    'The stack accelerates from rest and heads east. Watch the tower drop away as the flight clock speeds up.',
+    'Meridian rises clear of the tower, then leans east. The flight path curves downrange over the Atlantic.',
   ],
   [
     17,
@@ -54,11 +54,25 @@ const illustratedChapters = [
     'The upper stage and payload coast over the Atlantic. The first stage stands on the landing pad at Cape Canaveral.',
   ],
 ];
-const storageKey = 'rfl-meridian-session-2';
-let saved = {};
-try {
-  saved = JSON.parse(localStorage.getItem(storageKey)) || {};
-} catch {}
+const params = new URLSearchParams(location.search);
+let flightMode = params.get('flight') === 'physics' ? 'physics' : 'illustrated';
+const sessionKey = mode => 'rfl-meridian-session-3-' + mode;
+function readSession(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch {}
+  return null;
+}
+function restoreFlight(mode) {
+  const current = readSession(sessionKey(mode));
+  if (current) return current;
+  const legacy = readSession('rfl-meridian-session-2') ?? {};
+  if (legacy.flightMode === mode) return legacy;
+  const { rate, paths, detail, exploded } = legacy;
+  return { rate, paths, detail, exploded };
+}
+const saved = restoreFlight(flightMode);
 let time = Number.isFinite(saved.time) ? Math.min(60, Math.max(0, saved.time)) : 0,
   rate = [0.5, 1, 2, 4].includes(saved.rate) ? saved.rate : 1;
 let showPaths = saved.paths !== false,
@@ -74,12 +88,7 @@ let playing = false,
 let globeReady;
 const clock = (n) => '00:' + String(Math.floor(n)).padStart(2, '0');
 const replayClock = (n) => (n >= 60 ? '01:00' : clock(n));
-const params = new URLSearchParams(location.search),
-  at = params.get('at');
-const legacyRecoveryLink = (params.get('camera') === 'booster' && at === '15' && params.get('range') === '75' && params.get('play') === '1')
-  || (params.get('camera') === 'site' && at === '47');
-let flightMode = params.has('flight') ? (params.get('flight') === 'illustrated' ? 'illustrated' : 'physics')
-  : legacyRecoveryLink ? 'illustrated' : saved.flightMode === 'illustrated' ? 'illustrated' : 'physics';
+const at = params.get('at');
 let chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
 if (at !== null && at !== '' && Number.isFinite(+at)) time = Math.max(0, Math.min(60, +at));
 const cameras = {};
@@ -108,7 +117,7 @@ function persist() {
   try {
     const pose = globe?.orbit.state;
     localStorage.setItem(
-      storageKey,
+      sessionKey(flightMode),
       JSON.stringify({ time, rate, worldMode, detail, exploded, flightMode, paths: showPaths,
         earthPose: pose ? [pose.yaw, pose.pitch, pose.distance] : savedPose, openingOverview }),
     );
@@ -189,6 +198,7 @@ function draw() {
   }
   $('boosterState').textContent = state.boosterPhase;
   $('upperState').textContent = state.upperPhase;
+  $('recoveryLink').hidden = flightMode !== 'physics' || !state.booster.grounded;
   const focusUpper = worldMode === 'upper' && !state.attached;
   const firing = (focusUpper ? state.upperLight : state.boosterLight) > 0;
   const engine = $('engineReadout');

@@ -92,6 +92,9 @@ function trace(parent, samples, key, color) {
   }));
   whole.computeLineDistances();
   const traveled = new T.Line(geometry.clone(), new T.LineBasicMaterial({ color, transparent: true, depthWrite: false }));
+  // The air tracks sit in front of the transparent photographic overlays.
+  // Depth testing still hides them behind the Earth and solid vehicle meshes.
+  whole.renderOrder = traveled.renderOrder = 6;
   parent.add(whole, traveled);
   return (time, opacity) => {
     whole.material.opacity = opacity * 0.45;
@@ -185,7 +188,7 @@ export async function createGlobe(canvas, redraw) {
   const siteMid = V(...launchSite.point).addScaledVector(padOffset, .5);
   const midpointFix = { ...fromWorld(siteMid.toArray()), h: 0, point: siteMid.toArray() };
 
-  function render(time, showPaths = true, focus = 'auto', flightMode = 'physics') {
+  function render(time, showPaths = true, focus = 'booster', flightMode = 'illustrated') {
     const aspect = size(renderer, camera);
     const physics = flightMode === 'physics';
     const positionAt = physics ? freeFlightPosition : missionPosition;
