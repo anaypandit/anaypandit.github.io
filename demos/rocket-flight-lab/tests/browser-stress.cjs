@@ -39,6 +39,84 @@ async function run() {
     });
     await page.goto(base.href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+    const ready = () => page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+    const flight = page.locator('#flightMode');
+    assert.equal(await flight.inputValue(), 'physics');
+    const canvas = await page.locator('#globeCanvas').elementHandle();
+    const propulsion = await page.evaluate(async () => {
+      const { buildVehicle } = await import('./mission/vehicle.js');
+      const { Vector3 } = await import('./vendor/three.module.min.js');
+      const model = buildVehicle();
+      model.root.updateMatrixWorld(true);
+      const stages = [model.booster, model.upper];
+      const engines = stages.map(stage => {
+        const bells = [], plumes = [];
+        const origin = mesh => stage.worldToLocal(mesh.localToWorld(new Vector3())).toArray();
+        stage.traverse(mesh => {
+          if (mesh.isMesh && mesh.name === 'Engine bell') bells.push(origin(mesh));
+          if (mesh.isMesh && mesh.name === 'Engine plume') plumes.push(origin(mesh));
+        });
+        return { bells, plumes };
+      });
+      const firing = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([boosterFire, upperFire]) => {
+        model.articulate({ boosterFire, upperFire, time: 2 });
+        return stages.map(stage => stage.getObjectByName('Engine plume').visible);
+      });
+      return { engines, firing };
+    });
+    for (const { bells, plumes } of propulsion.engines) {
+      assert.equal(bells.length, 1);
+      assert.deepEqual(plumes, bells);
+      assert.ok(Math.hypot(bells[0][0], bells[0][2]) < 1e-6, 'nozzle must be centered');
+    }
+    assert.deepEqual(propulsion.firing, [[false, false], [true, false], [false, true], [true, true]]);
+    assert.match(await page.locator('.record-grid').innerText(), /1\s*\+\s*1/);
+    console.log('PASS one centered nozzle mesh and independently firing plume per stage');
+    const nearNozzle = await page.evaluate(async () => {
+      const { Scene, Vector3 } = await import('./vendor/three.module.min.js');
+      const timeline = document.getElementById('missionTime');
+      const seek = value => {
+        timeline.value = value;
+        timeline.dispatchEvent(new Event('input'));
+      };
+      // Capture the production Earth camera at the booster burn, including all imagery layers.
+      let view;
+      const beforeRender = Scene.prototype.onBeforeRender;
+      Scene.prototype.onBeforeRender = function(renderer, scene, camera) {
+        if (renderer.domElement.id === 'globeCanvas') view = { renderer, scene, camera };
+        return beforeRender.apply(this, arguments);
+      };
+      try {
+        seek(23.9);
+      } finally {
+        Scene.prototype.onBeforeRender = beforeRender;
+      }
+      const { renderer, scene, camera } = view;
+      const plume = scene.getObjectsByProperty('name', 'Engine plume').find(mesh => mesh.visible);
+      const gl = renderer.getContext(), canvas = renderer.domElement;
+      const nozzle = plume.getWorldPosition(new Vector3()).project(camera);
+      const x = Math.round((nozzle.x + 1) * canvas.width / 2);
+      const y = Math.round((nozzle.y + 1) * canvas.height / 2);
+      const half = 8, size = 2 * half + 1;
+      function patch(lit) {
+        plume.visible = lit;
+        renderer.render(scene, camera);
+        const rgba = new Uint8Array(size * size * 4);
+        gl.readPixels(x - half, y - half, size, size, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        return rgba;
+      }
+      const off = patch(false), on = patch(true);
+      let count = 0;
+      for (let i = 0; i < on.length; i += 4) {
+        const pixel = i / 4;
+        if (Math.hypot(pixel % size - half, Math.floor(pixel / size) - half) > half) continue;
+        if (Math.max(on[i] - off[i], on[i + 1] - off[i + 1], on[i + 2] - off[i + 2]) > 20) count++;
+      }
+      seek(0);
+      return count;
+    });
+    assert.ok(nearNozzle >= 6, 'boostback exhaust must brighten pixels next to the nozzle, got ' + nearNozzle);
+    console.log('PASS visible boostback exhaust at', nearNozzle, 'pixels adjacent to the nozzle');
     assert.equal(await page.locator('#vehiclePanel').isHidden(), true);
     assert.equal(await page.locator('#earthPanel').isVisible(), true);
     const distances = [];
@@ -53,44 +131,119 @@ async function run() {
     }
     assert.deepEqual(distances, [...new Set(distances)].sort((a, b) => a - b));
     await page.locator('#geoLabel').waitFor({ state: 'visible' });
-    const counts = await page.evaluate(async () => {
-      const get = (id) => document.getElementById(id);
-      const change = (el, value, event) => {
-        el.value = value;
-        el.dispatchEvent(new Event(event));
-      };
-      const targets = ['booster', 'upper', 'site'];
-      const chapterStarts = [0, 3, 17, 20, 35, 47, 54];
-      let mismatch = 0;
-      for (let i = 0; i < 300; i++) {
-        const t = ((i * 1999) % 6001) / 100;
-        change(get('worldMode'), targets[i % targets.length], 'change');
-        change(get('distanceRange'), (i * 41) % 1001, 'input');
-        change(get('missionTime'), t, 'input');
-        const actual = Number(get('missionTime').value);
-        if (
-          Math.abs(t - actual) > 0.03 ||
-          !get('chapters').children[chapterStarts.findLastIndex((s) => actual >= s)].hasAttribute(
-            'aria-current',
+    async function stressControls() {
+      return page.evaluate(async () => {
+        const get = (id) => document.getElementById(id);
+        const change = (el, value, event) => {
+          el.value = value;
+          el.dispatchEvent(new Event(event));
+        };
+        const targets = ['booster', 'upper', 'site'];
+        const chapters = [...get('chapters').querySelectorAll('button')];
+        const displayedStarts = chapters.map(button => {
+          const match = / at ([\d.]+) seconds$/.exec(button.getAttribute('aria-label'));
+          if (!match) throw new Error('Missing chapter seek time: ' + button.textContent);
+          return Number(match[1]);
+        });
+        const chapterStarts = get('flightMode').value === 'physics'
+          ? (await import('./mission/free-flight.js')).freeFlightChapters.map(chapter => chapter[0])
+          : [0, 3, 17, 20, 26, 40, 47, 54];
+        if (chapters.length !== chapterStarts.length || displayedStarts.some((start, i) => Math.abs(start - chapterStarts[i]) > 0.011)) {
+          throw new Error('Chapter controls differ from the selected flight');
+        }
+        let mismatch = 0;
+        for (let i = 0; i < 300; i++) {
+          const t = ((i * 1999) % 6001) / 100;
+          change(get('worldMode'), targets[i % targets.length], 'change');
+          change(get('distanceRange'), (i * 41) % 1001, 'input');
+          change(get('missionTime'), t, 'input');
+          const actual = Number(get('missionTime').value);
+          if (
+            Math.abs(t - actual) > 0.03 ||
+            !chapters[chapterStarts.findLastIndex((s) => actual >= s)].hasAttribute('aria-current')
           )
-        )
-          mismatch++;
-        if (i % 5 === 4) await new Promise(requestAnimationFrame);
-      }
-      return { seeks: 300, targetChanges: 300, distanceChanges: 300, mismatch };
-    });
-    assert.equal(counts.mismatch, 0);
-    console.log('PASS', counts.seeks, 'timeline seeks,', counts.targetChanges, 'target selections and', counts.distanceChanges, 'distance changes');
+            mismatch++;
+          if (i % 5 === 4) await new Promise(requestAnimationFrame);
+        }
+        return mismatch;
+      });
+    }
+    const signatures = [];
+    for (const mode of ['physics', 'illustrated']) {
+      await flight.selectOption(mode);
+      assert.equal(await stressControls(), 0, mode + ' seek / target / distance stress');
+      const inconsistentLabels = await page.evaluate(async mode => {
+        const sample = mode === 'physics'
+          ? (await import('./mission/free-flight.js')).freeFlightPosition
+          : (await import('./mission/world-state.js')).missionPosition;
+        const target = document.getElementById('worldMode');
+        const scrubber = document.getElementById('missionTime');
+        const badge = document.getElementById('engineReadout');
+        const inconsistent = [];
+        for (const time of [0, 8, 17.1, 20, 26.25, 32, 40.3, 46, 47, 55]) {
+          const state = sample(time);
+          for (const camera of ['booster', 'upper']) {
+            target.value = camera;
+            target.dispatchEvent(new Event('change'));
+            scrubber.value = time;
+            scrubber.dispatchEvent(new Event('input'));
+            const upper = camera === 'upper' && !state.attached;
+            const phase = upper ? state.upperPhase : state.boosterPhase;
+            const firing = (upper ? state.upperLight : state.boosterLight) > 0;
+            if (document.getElementById('boosterState').textContent !== state.boosterPhase ||
+                document.getElementById('upperState').textContent !== state.upperPhase ||
+                badge.textContent !== (upper ? 'S2' : 'S1') + ' · ' + phase ||
+                badge.classList.contains('firing') !== firing) {
+              inconsistent.push({ time, camera });
+            }
+          }
+        }
+        return inconsistent;
+      }, mode);
+      assert.deepEqual(inconsistentLabels, [], mode + ' stage and engine readouts match the active flight');
+      await page.locator('#worldMode').selectOption('booster');
+      await page.locator('#chapters button').last().click();
+      await page.locator('#globeCanvas').scrollIntoViewIfNeeded();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      signatures.push(await page.locator('#worldCoords').innerText());
+      const current = await page.locator('#missionTime').inputValue();
+      await page.locator('#shareView').click();
+      await page.waitForFunction(async expected =>
+        (await navigator.clipboard.readText()).includes('flight=' + expected), mode);
+      const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+      assert.equal(url.searchParams.get('flight'), mode);
+      assert.ok(Math.abs(Number(url.searchParams.get('at')) - Number(current)) <= 0.031);
+      assert.equal(await canvas.evaluate(c => c === document.getElementById('globeCanvas')), true);
+      console.log('PASS', mode, '300 timeline seeks, 300 target selections, 300 distance changes and explicit sharing');
+    }
+    assert.notEqual(signatures[0], signatures[1], 'free-flight and illustrated end positions must differ');
+    const watchFlight = await page.locator('#watchFlight').getAttribute('href');
+    assert.equal(new URL(watchFlight, base).searchParams.get('flight'), 'physics');
+    await page.goto(new URL(watchFlight, base).href);
+    await ready();
+    assert.equal(await flight.inputValue(), 'physics');
+    assert.equal(await page.locator('#worldMode').inputValue(), 'booster');
+    const start = Number(await page.locator('#missionTime').inputValue());
+    await page.waitForFunction(t => Number(document.getElementById('missionTime').value) > t, start);
     await page.goto(new URL('?camera=booster&at=15&range=75&play=1', base).href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     const recoveryCanvas = await page.locator('#globeCanvas').elementHandle();
+    assert.equal(await flight.inputValue(), 'illustrated');
     await page.waitForFunction(() => Number(document.querySelector('#missionTime').value) >= 17.3);
     assert.equal(await page.locator('#worldMode').inputValue(), 'booster');
     assert.equal(await page.locator('#distanceValue').innerText(), '75 m');
     assert.equal(await recoveryCanvas.evaluate(canvas => canvas === document.getElementById('globeCanvas')), true);
     await page.locator('#miniPlay').click();
-    console.log('PASS recovery link starts playback and follows the booster through separation on the same Earth canvas');
-    await page.goto(new URL('?focus=vehicle&mode=hangar&detail=payload&explode=1', base).href);
+    console.log('PASS new physics watch link and legacy illustrated recovery link both play on the same Earth canvas');
+    await page.goto(new URL('?camera=site&at=47', base).href);
+    await ready();
+    assert.equal(await flight.inputValue(), 'illustrated');
+    assert.match(await page.locator('#chapterTitle').innerText(), /touchdown/i);
+    await page.goto(new URL('?flight=physics&camera=site&at=47', base).href);
+    await ready();
+    assert.equal(await flight.inputValue(), 'physics');
+    assert.match(await page.locator('#boosterState').innerText(), /contact/i);
+    await page.goto(new URL('?flight=physics&focus=vehicle&mode=hangar&detail=payload&explode=1', base).href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     await page.locator('#vehicleCanvas').focus();
     await page.keyboard.press('ArrowLeft');
@@ -99,20 +252,22 @@ async function run() {
     await page.waitForFunction(() => document.querySelector('#shareView').textContent === 'Copied');
     const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()));
     assert.equal(shared.searchParams.get('focus'), 'vehicle');
+    assert.equal(shared.searchParams.get('flight'), 'physics');
     assert.equal(shared.searchParams.get('detail'), 'payload');
     assert.equal(shared.searchParams.get('explode'), '1');
     assert.ok(Number(shared.searchParams.get('vehiclePose').split(',')[2]) > 1);
     await page.goto(shared.href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     assert.equal(await page.locator('#vehicleState').innerText(), 'Exploded assembly');
+    assert.equal(await flight.inputValue(), 'physics');
     assert.equal(await page.locator('#detailFocus').inputValue(), 'payload');
-    await page.goto(new URL('?focus=vehicle&mode=hangar&detail=aft&explode=0', base).href);
+    await page.goto(new URL('?flight=physics&focus=vehicle&mode=hangar&detail=aft&explode=0', base).href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     assert.equal(await page.locator('#detailFocus').inputValue(), 'aft');
     assert.equal(await page.locator('#vehicleState').innerText(), 'Assembled vehicle');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#vehiclePanel').isHidden(), true);
-    await page.getByRole('button', { name: 'Seek to On pad at 0 seconds' }).click();
+    await page.locator('#chapters button').first().click();
     await page.locator('[data-expand="earthPanel"]').click();
     await page.locator('#missionRate').selectOption('4');
     await page.waitForTimeout(250);
@@ -127,7 +282,7 @@ async function run() {
     }
     const hiddenEnd = await page.evaluate(() => window.drawCounts.vehicleCanvas || 0);
     assert.equal(hiddenEnd, hiddenStart);
-    console.log('PASS two full 60-second mission replays at 4× and zero hidden-camera draw calls');
+    console.log('PASS two complete physics replays at 4× and zero hidden-camera draw calls');
     await page.keyboard.press('Escape');
     for (let i = 0; i < 3; i++) {
       const ids = i % 2 ? ['globeCanvas', 'vehicleCanvas'] : ['vehicleCanvas', 'globeCanvas'];
@@ -140,10 +295,20 @@ async function run() {
           ext.loseContext();
         }, id);
       await page.waitForFunction(() => document.querySelector('#worldMode').disabled);
-      await page.getByRole('button', { name: 'Seek to Touchdown at 47 seconds' }).click();
-      await page.waitForFunction(() =>
-        document.querySelector('#globeCanvas').style.backgroundImage.includes('phase-5'),
-      );
+      const mode = i === 1 ? 'illustrated' : 'physics';
+      await flight.selectOption(mode);
+      const chapterButtons = page.locator('#chapters button');
+      const number = mode === 'illustrated' ? 6 : await chapterButtons.count() - 1;
+      if (mode === 'illustrated') {
+        await page.getByRole('button', { name: 'Seek to Touchdown at 47 seconds' }).click();
+      } else {
+        await chapterButtons.nth(number).click();
+      }
+      const image = (mode === 'physics' ? 'physics-phase-' : 'phase-') + number + '.webp';
+      await page.waitForFunction(filename =>
+        document.querySelector('#globeCanvas').style.backgroundImage.includes('/' + filename),
+      image);
+      assert.ok((await page.request.get(new URL('assets/posters/' + image, base).href)).ok());
       for (const id of ids) {
         await page.evaluate((id) => window.lossExtensions[id].restoreContext(), id);
         await page.waitForFunction(
@@ -152,8 +317,9 @@ async function run() {
         );
       }
       await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+      assert.equal(await flight.inputValue(), mode);
     }
-    console.log('PASS six interrupted and restored WebGL contexts, with chapter replay during loss');
+    console.log('PASS six interrupted and restored WebGL contexts, including mode-specific chapter stills');
     const hd = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 2 });
     await hd.goto(new URL('?focus=world&camera=upper&at=29', base).href);
     await hd.waitForFunction(() => document.querySelector('#rendererStatus').hidden);

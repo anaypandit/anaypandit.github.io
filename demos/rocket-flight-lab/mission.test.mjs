@@ -78,6 +78,17 @@ test('the booster touches down on a separate hardstand, then stays at rest', () 
   assert.ok(landed.upper.h > 0);
 });
 
+test('illustrated boostback and landing have two separate periods of engine light', () => {
+  for (const t of [22, 25.9, 30, 34, 39.9, 47]) assert.equal(missionPosition(t).boosterLight, 0);
+  for (const t of [26.25, 28, 29.8]) {
+    assert.equal(missionPosition(t).boosterPhase, 'Boostback burn');
+    assert.ok(missionPosition(t).boosterLight > 0);
+  }
+  const landing = missionPosition(42);
+  assert.equal(landing.boosterPhase, 'Landing burn');
+  assert.ok(landing.boosterLight > 0);
+});
+
 test('time-compressed playback is repeatable on seek and stays above ground', () => {
   const times = Array.from({ length: 1201 }, (_, i) => i / 20);
   const forward = times.map(t => missionPosition(t));

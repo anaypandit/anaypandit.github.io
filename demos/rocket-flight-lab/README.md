@@ -1,15 +1,15 @@
 # Rocket Flight Lab
 
-Explore **Meridian**, a 21 m two-stage rocket, in one continuous view of Earth. Launch from Cape Canaveral, follow either stage over the Atlantic, and watch the booster land on the pad beside its launch tower.
+Explore **Meridian**, a 21 m two-stage rocket with one engine on each stage, in one continuous view of Earth. Follow either stage from Cape Canaveral, watch the booster rotate and relight, and see where both stages come down in the free-flight model.
 
-**[Open the flight deck](https://anaypandit.github.io/demos/rocket-flight-lab/)** · **[Watch separation and return](https://anaypandit.github.io/demos/rocket-flight-lab/?focus=world&camera=booster&at=15&range=75&rate=1&play=1)** · **[See both pads at touchdown](https://anaypandit.github.io/demos/rocket-flight-lab/?camera=site&at=47&range=400)** · **[See Earth at full scale](https://anaypandit.github.io/demos/rocket-flight-lab/?camera=booster&range=24000000)** · **[Inspect the vehicle](https://anaypandit.github.io/demos/rocket-flight-lab/?focus=vehicle&detail=stack)**
+**[Watch physics flight](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=physics&focus=world&camera=booster&at=0&range=75&play=1)** · **[Jump to the physics boostback burn](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=physics&focus=world&camera=booster&at=22&range=58&rate=0.5&play=1)** · **[See both pads at illustrated touchdown](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=illustrated&camera=site&at=47&range=400)** · **[Inspect the booster engine](https://anaypandit.github.io/demos/rocket-flight-lab/?focus=vehicle&detail=aft)**
 
 ![Meridian at Cape Canaveral in the mission camera](preview.png)
 
 ## Explore the mission
 
 - Drag to orbit. Scroll, pinch, or drag the camera-distance slider to move continuously from the vehicle to the whole Earth. The distance presets frame the vehicle, both pads, the coast, or the entire planet.
-- Select the booster or upper stage to follow it through the replay. Select the launch site to hold the camera between the pads. Stage separation is at 00:17 and booster touchdown is at 00:47.
+- Select the booster or upper stage to follow it through the replay. Select the launch site to hold the camera between the pads. Both modes separate at 00:17. The timeline and stage readout identify the active burn.
 - Open the vehicle inspector for a neutral studio view of the exterior, split fairing and landing gear. Use *Copy view link* to share the mission time, camera pose, or inspection setup.
 
 ## Scale and geography
@@ -18,7 +18,9 @@ The Earth and the vehicle share an Earth-fixed frame measured in meters. Earth i
 
 The rectangular launch hardstand and circular landing apron share a paved service lane on a fictional Cape Canaveral exhibit site. The landing pad lies about 190 m east-southeast of the launch stand.
 
-The stack accelerates from rest under illustrative constant net acceleration. Each stage inherits the stack’s velocity at release, with a small relative separation impulse. Its initial free flight follows constant-gravity kinematics. The booster turns about its middle while it continues to coast. During the powered return and upper-stage orbit insertion, the display blends from the physical coast into an illustrated recovery or orbit. Touchdown leaves the booster stationary. The upper stage’s final unpowered orbit uses two-body gravity with Earth rotation.
+**Physics flight** advances the stages in a local vertical plane under uniform gravity. At release each stage inherits the motion of the stack. The booster rotates after a separation impulse, and each engine applies idealized thrust along its stage’s current axis. Positions and attitudes come from the integration. Contact with the surface ends each stage’s flight. The inputs are assumptions for an educational exhibit. They do not represent measured vehicle performance.
+
+**Illustrated mission** shows the sequence of a planned pad recovery and orbital insertion. After the flip, the booster lights its engine at 00:26 for boostback, cuts it off at 00:30, and relights at 00:40 for landing. It touches down at 00:47. The powered return and insertion use animated paths. Once in orbit, the upper stage coasts under two-body gravity with Earth rotation. NASA’s launch milestones distinguish the flip, boostback, and final landing burn. [NASA Crew-12 launch milestones](https://www.nasa.gov/blogs/commercialcrew/2026/02/13/nasas-spacex-crew-12-launch-milestones/)
 
 The flight clock counts model seconds. The replay slows to real time at separation and compresses longer stretches. Position and attitude depend only on the mission clock, so scrubbing reproduces the same frame as uninterrupted playback. Powered flight and vehicle attitude are approximations for this exhibit. [NASA Glenn's free-flight explanation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/)
 
@@ -33,7 +35,7 @@ The flight clock counts model seconds. The replay slows to real time at separati
 
 ## Run locally
 
-Serve the repository with `python3 -m http.server 8000`, then open `http://localhost:8000`. The renderer, imagery and fonts are bundled. Run `node --test mission.test.mjs` for geographic and replay checks.
+Serve the repository with `python3 -m http.server 8000`, then open `http://localhost:8000`. The renderer, imagery and fonts are bundled. Run `node --test mission.test.mjs tests/free-flight.test.mjs` for geographic and flight-model checks.
 
 With the site running, use `node tests/browser-stress.cjs` with Playwright and Chromium installed to exercise camera controls, replay, sharing, graphics-context recovery and high-density rendering. Set `RFL_BASE_URL` for another deployment or `RFL_BROWSER` for a specific Chromium executable.
 

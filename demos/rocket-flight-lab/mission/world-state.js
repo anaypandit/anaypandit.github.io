@@ -36,7 +36,7 @@ export function location(lat, lon, h) {
 // The regional map marks the centre of the fictional exhibit. The two hardstands
 // are laid out in its local east/north frame, independently of real pad coordinates.
 const siteCentre = location(28.46, -80.55, 0);
-function offsetFix(origin, east, north, height) {
+export function offsetFix(origin, east, north, height) {
   const sinLat = Math.sin(origin.lat * rad);
   const w = Math.sqrt(1 - e2 * sinLat * sinLat);
   const meridionalRadius = a * (1 - e2) / w ** 3;
@@ -125,15 +125,17 @@ export function missionPosition(replayTime) {
   const righting = smooth(t, 29, 37);
   const boosterAngle = (stackTilt + turn) * (1 - righting);
   const upperAngle = stackTilt - (Math.PI / 2 + releaseTilt) * smooth(t, 24, 52);
-  const boosterPhase = t < 3 ? 'On launch stand' : attached ? 'Constant acceleration'
-    : t < 26 ? 'Free flight under gravity' : t < 47 ? 'Illustrated powered return' : 'Landed';
-  const upperPhase = attached ? boosterPhase : t < 22 ? 'Free flight under gravity'
+  const boosterPhase = t < 3 ? 'On launch stand' : attached ? 'Powered ascent'
+    : t < 19 ? 'Coasting' : t < 26 ? 'Flipping'
+    : t < 30 ? 'Boostback burn' : t < 40 ? 'Return coast' : t < 47 ? 'Landing burn' : 'Landed';
+  const upperPhase = attached ? 'Attached' : t < 22 ? 'Coasting'
     : t < 54 ? 'Illustrated orbit insertion' : 'Two-body coast';
   return {
     upper, booster, attached, seconds, boosterPhase, upperPhase, boosterAngle, upperAngle,
     jointOffset: 13.6 * (1 - smooth(t, 27, 35)),
     boosterLight: smooth(t, 3, 3.4) * (1 - smooth(t, 16.5, 17))
-      + 0.38 * smooth(t, 39, 42) * (1 - smooth(t, 46.8, 47)),
+      + 0.85 * smooth(t, 26, 26.15) * (1 - smooth(t, 29.85, 30))
+      + 0.48 * smooth(t, 40, 40.2) * (1 - smooth(t, 46.8, 47)),
     upperLight: 0.7 * smooth(t, 22, 23) * (1 - smooth(t, 53, 54)),
     legs: smooth(t, 40, 45.5), fins: smooth(t, 21, 25), fairing: smooth(t, 25, 29),
   };

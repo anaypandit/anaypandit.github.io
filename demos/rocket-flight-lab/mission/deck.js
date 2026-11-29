@@ -1,8 +1,9 @@
 import { createGlobe, cameraLimits } from './globe.js';
 import { createVehicleCamera } from './vehicle-camera.js';
-import { flightSeconds } from './world-state.js';
+import { missionPosition } from './world-state.js';
+import { freeFlightPosition, freeFlightChapters } from './free-flight.js';
 const $ = (id) => document.getElementById(id);
-const chapters = [
+const illustratedChapters = [
   [
     0,
     'On pad',
@@ -28,10 +29,16 @@ const chapters = [
     'The booster rotates about its middle while its centre continues along the coast arc. The upper stage drifts clear and then continues downrange.',
   ],
   [
-    35,
-    'Return',
-    'Booster approach',
-    'The booster descends over the coast. Its illustrated powered return brings it upright above the circular landing pad.',
+    26,
+    'Boostback',
+    'Boostback burn',
+    'After the flip, the booster relights its single engine. The illustrated return arc bends back toward the Cape. The plume goes dark at 00:30.',
+  ],
+  [
+    40,
+    'Landing burn',
+    'Landing burn',
+    'The booster relights over the circular hardstand. Watch the legs open and the single plume shorten as the illustrated landing ends.',
   ],
   [
     47,
@@ -46,7 +53,7 @@ const chapters = [
     'The upper stage and payload coast over the Atlantic. The first stage stands on the landing pad at Cape Canaveral.',
   ],
 ];
-const storageKey = 'rfl-meridian-session-1';
+const storageKey = 'rfl-meridian-session-2';
 let saved = {};
 try {
   saved = JSON.parse(localStorage.getItem(storageKey)) || {};
@@ -67,6 +74,11 @@ const clock = (n) => '00:' + String(Math.floor(n)).padStart(2, '0');
 const replayClock = (n) => (n >= 60 ? '01:00' : clock(n));
 const params = new URLSearchParams(location.search),
   at = params.get('at');
+const legacyRecoveryLink = (params.get('camera') === 'booster' && at === '15' && params.get('range') === '75' && params.get('play') === '1')
+  || (params.get('camera') === 'site' && at === '47');
+let flightMode = params.has('flight') ? (params.get('flight') === 'illustrated' ? 'illustrated' : 'physics')
+  : legacyRecoveryLink ? 'illustrated' : saved.flightMode === 'illustrated' ? 'illustrated' : 'physics';
+let chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
 if (at !== null && at !== '' && Number.isFinite(+at)) time = Math.max(0, Math.min(60, +at));
 const cameras = {};
 const detailNames = ['stack', 'payload', 'joint', 'gear', 'aft'];
@@ -90,7 +102,7 @@ function persist() {
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ time, rate, worldMode, detail, exploded, paths: showPaths }),
+      JSON.stringify({ time, rate, worldMode, detail, exploded, flightMode, paths: showPaths }),
     );
   } catch {}
 }
@@ -103,7 +115,8 @@ function requestDraw() {
   });
 }
 function draw() {
-  const earth = canDraw('globe') && globe?.render(time, showPaths, worldMode);
+  const state = (flightMode === 'physics' ? freeFlightPosition : missionPosition)(time);
+  const earth = canDraw('globe') && globe?.render(time, showPaths, worldMode, flightMode);
   if (earth) {
     const tag = $('geoLabel');
     tag.hidden = !earth.anchor || earth.distance < 1800;
@@ -125,7 +138,7 @@ function draw() {
     $('worldCoords').textContent = Math.abs(p.lat).toFixed(precision) + '°' + (p.lat < 0 ? 'S' : 'N')
       + '  ' + Math.abs(p.lon).toFixed(precision) + '°' + (p.lon < 0 ? 'W' : 'E')
       + '  ·  ' + (p.h / 1000).toFixed(2) + ' km';
-    $('worldScale').textContent = earth.source + ' · 1:1 scale';
+    $('worldScale').textContent = 'WGS 84 · 1:1 scale';
     const distance = earth.distance;
     const formatted = distance >= 1000
       ? (distance / 1000).toLocaleString('en-US', { maximumFractionDigits: distance < 10000 ? 1 : 0 }) + ' km'
@@ -138,7 +151,7 @@ function draw() {
   }
   $('worldCameraTag').textContent = worldMode === 'site' ? 'CAPE CANAVERAL / SITE' : time < 17 ? 'MERIDIAN / STACK' : worldMode === 'booster' ? 'MERIDIAN / BOOSTER' : 'MERIDIAN / UPPER STAGE';
   if (expanded === $('vehiclePanel') && canDraw('vehicle')) vehicle?.render(time, 'hangar', exploded, detail);
-  const elapsed = Math.floor(flightSeconds(time));
+  const elapsed = Math.floor(state.seconds);
   $('flightElapsed').textContent = String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0');
   $('missionTime').value = time;
   $('missionTime').style.setProperty('--played', (time / 60) * 100 + '%');
@@ -158,22 +171,13 @@ function draw() {
     $('chapterTitle').textContent = chapters[chapter][2];
     $('chapterNote').textContent = chapters[chapter][3];
   }
-  const booster =
-    time < 3
-      ? 'On pad'
-      : time < 17
-        ? 'Attached'
-        : time < 20
-          ? 'Coasting'
-          : time < 26 ? 'Turning' : time < 35
-          ? 'Returning'
-          : time < 47
-            ? 'Approach'
-            : 'Recovered';
-  const upper =
-    time < 17 ? 'Attached' : time < 25 ? 'Separated' : time < 54 ? 'Payload exposed' : 'Coasting';
-  $('boosterState').textContent = booster;
-  $('upperState').textContent = upper;
+  $('boosterState').textContent = state.boosterPhase;
+  $('upperState').textContent = state.upperPhase;
+  const focusUpper = worldMode === 'upper' && !state.attached;
+  const firing = (focusUpper ? state.upperLight : state.boosterLight) > 0;
+  const engine = $('engineReadout');
+  engine.textContent = (focusUpper ? 'S2' : 'S1') + ' · ' + (focusUpper ? state.upperPhase : state.boosterPhase);
+  engine.classList.toggle('firing', firing);
   $('vehicleState').textContent = exploded ? 'Exploded assembly' : 'Assembled vehicle';
   const hideDetails = !vehicle || lost.has('vehicle');
   document.querySelector('.hangar-tools').hidden = hideDetails;
@@ -182,7 +186,7 @@ function draw() {
   document.querySelector('.map-legend').hidden = !showPaths || !earth || earth.distance < 1000;
   $('paths').setAttribute('aria-pressed', String(showPaths));
   if (!globe || lost.has('globe'))
-    $('globeCanvas').style.backgroundImage = 'url("assets/posters/phase-' + chapter + '.webp")';
+    $('globeCanvas').style.backgroundImage = 'url("assets/posters/' + (flightMode === 'physics' ? 'physics-' : '') + 'phase-' + chapter + '.webp")';
 }
 function updatePlay() {
   const name = playing ? 'Pause mission' : time >= 60 ? 'Replay mission' : 'Play mission',
@@ -224,16 +228,37 @@ function toggle() {
   }
   frame = requestAnimationFrame(tick);
 }
-chapters.forEach(([t, name]) => {
-  const b = document.createElement('button');
-  b.innerHTML = '<small>' + replayClock(t) + '</small>' + name;
-  b.setAttribute('aria-label', 'Seek to ' + name + ' at ' + t + ' seconds');
-  b.onclick = () => {
-    if (expanded === $('vehiclePanel')) expand(expanded);
-    seek(t);
-  };
-  $('chapters').append(b);
-});
+function buildChapters() {
+  chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
+  chapter = -1;
+  $('chapters').replaceChildren();
+  $('chapters').style.setProperty('--chapter-count', chapters.length);
+  for (const [t, name] of chapters) {
+    const b = document.createElement('button');
+    const stamp = document.createElement('small');
+    stamp.textContent = replayClock(t);
+    b.append(stamp, name);
+    b.setAttribute('aria-label', 'Seek to ' + name + ' at ' + Number(t.toFixed(2)) + ' seconds');
+    b.onclick = () => {
+      if (expanded === $('vehiclePanel')) expand(expanded);
+      seek(t);
+    };
+    $('chapters').append(b);
+  }
+}
+buildChapters();
+$('flightMode').value = flightMode;
+$('flightMode').onchange = (e) => {
+  pause();
+  flightMode = e.target.value;
+  const url = new URL(location.href);
+  url.searchParams.set('flight', flightMode);
+  url.searchParams.delete('play');
+  history.replaceState(null, '', url);
+  buildChapters();
+  draw();
+  persist();
+};
 $('detailFocus').value = detail;
 $('detailFocus').onchange = (e) => {
   detail = e.target.value;
@@ -384,6 +409,7 @@ $('shareView').onclick = async () => {
   url.search = '';
   url.hash = '';
   url.searchParams.set('camera', worldMode);
+  url.searchParams.set('flight', flightMode);
   url.searchParams.set('at', time.toFixed(2));
   if (expanded === $('vehiclePanel')) url.searchParams.set('mode', 'hangar');
   url.searchParams.set('detail', detail);

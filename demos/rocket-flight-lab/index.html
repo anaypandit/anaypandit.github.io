@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0c0f12" />
     <meta
       name="description"
-      content="Follow Meridian from Cape Canaveral out over the Atlantic. Inspect the 21-meter rocket in 3D, track both stages above Earth, and watch the booster return to the Florida coast."
+      content="Watch a 21-meter, two-stage rocket fly above Cape Canaveral on a true-scale Earth. Follow free flight or explore the illustrated boostback and pad landing."
     />
     <title>Meridian flight deck · Rocket Flight Lab</title>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
@@ -82,7 +82,7 @@
                   <option value="payload">Payload section</option>
                   <option value="joint">Stage joint</option>
                   <option value="gear">Landing gear</option>
-                  <option value="aft">Booster outlets</option>
+                  <option value="aft">Booster engine</option>
                 </select></label
               ><button class="scene-button" id="explode" aria-pressed="false" hidden>
                 Exploded view
@@ -131,7 +131,7 @@
             <span class="site-label launch-label" id="launchLabel" hidden>Launch tower</span>
             <span class="site-label landing-label" id="landingLabel" hidden>Landing pad</span>
             <div class="map-legend">
-              <span><b></b>Ascent</span><span><b></b>Recovery</span>
+              <span><b></b>Stack / upper stage</span><span><b></b>Booster</span>
             </div>
             <a
               class="nasa-credit"
@@ -149,7 +149,7 @@
               <button type="button" data-range="24000000">Earth</button>
             </div>
           </div>
-          <div class="world-readout"><span id="worldCoords"></span><span id="worldScale"></span></div>
+          <div class="world-readout"><span id="engineReadout"></span><span id="worldCoords"></span><span id="worldScale"></span></div>
         </section>
       </div>
       <p id="rendererStatus" class="renderer-status" role="status">Loading 3D cameras…</p>
@@ -157,7 +157,10 @@
         <div class="timeline-top">
           <h2><i data-icon="timeline"></i>Mission timeline</h2>
           <div class="timeline-links">
-            <a class="icon-text" href="?focus=world&amp;camera=booster&amp;at=15&amp;range=75&amp;rate=1&amp;play=1"><i data-icon="play"></i>Watch recovery</a
+            <label class="mode-select"><span class="sr-only">Flight model</span><select id="flightMode">
+              <option value="physics">Physics flight</option><option value="illustrated">Illustrated mission</option>
+            </select><i data-icon="down"></i></label>
+            <a class="icon-text" id="watchFlight" href="?flight=physics&amp;focus=world&amp;camera=booster&amp;at=0&amp;range=75&amp;rate=1&amp;play=1"><i data-icon="play"></i>Watch flight</a
             ><button class="icon-text" id="shareView"><i data-icon="external"></i>Copy view link</button>
           </div>
         </div>
@@ -212,16 +215,16 @@
               <dd>21.0 <small>m</small></dd>
             </div>
             <div>
-              <dt>Visible booster outlets</dt>
-              <dd>03 <small>front view</small></dd>
+              <dt>Engines per stage</dt>
+              <dd>1 + 1 <small>booster / upper</small></dd>
             </div>
             <div>
               <dt>Payload mission</dt>
               <dd>Small satellite</dd>
             </div>
             <div>
-              <dt>First-stage recovery</dt>
-              <dd>Vertical landing</dd>
+              <dt>Recovery exhibit</dt>
+              <dd>Pad landing</dd>
             </div>
           </dl>
         </section>
@@ -244,8 +247,8 @@
           <div class="region-context">
             <dl>
               <dt>Launch tower</dt><dd>The launch tower stands beside the rectangular hardstand. A paved service lane connects it to a separate circular landing area. Both pads are fictional placements on the Cape.</dd>
-              <dt>Atlantic Ocean</dt><dd>Follow the joined stages east from the Florida coast. After separation the upper stage continues over the ocean.</dd>
-              <dt>Booster return</dt><dd>At 00:47 the first stage touches down on the circular pad about 190 m east-southeast of the launch stand.</dd>
+              <dt>Atlantic Ocean</dt><dd>Zoom out from the pads to trace Florida’s Atlantic shoreline. Use the stage selector to follow either vehicle through separation.</dd>
+              <dt>Booster return</dt><dd>In physics flight the boostback burn reverses the booster’s eastward drift. In the illustrated mission the booster returns to the circular pad, about 190 m east-southeast of the tower.</dd>
             </dl>
           </div>
         </div>
@@ -259,17 +262,18 @@
             <h3>Meridian in the hangar</h3>
             <p>The 21 m model has a split nose fairing, a small satellite, and folding landing legs.
               Rotate the assembled vehicle or open the fairing to see how the satellite sits inside.
-              The booster has three modeled outlets and the upper stage has one.</p>
+              Each stage has one centered engine. Open the stage joint in the exploded view to see the upper-stage bell.</p>
             <a href="?focus=vehicle&amp;mode=hangar&amp;detail=payload&amp;explode=1">Open the fairing in 3D ↗</a>
-            <a href="?focus=vehicle&amp;mode=hangar&amp;detail=aft&amp;explode=0">Inspect the booster outlets in 3D ↗</a>
+            <a href="?focus=vehicle&amp;mode=hangar&amp;detail=aft&amp;explode=0">Inspect the booster engine in 3D ↗</a>
             <a href="?focus=vehicle&amp;mode=hangar&amp;detail=gear&amp;explode=1">Inspect the deployed legs in 3D ↗</a>
           </div>
           <div>
             <h3>Launch and recovery</h3>
-            <p>Watch the stack separate in real time at 00:17. The booster turns while it coasts, then
-              descends to the circular landing pad. The booster camera stays with it through touchdown.</p>
-            <a href="?focus=world&amp;camera=booster&amp;at=15&amp;range=75&amp;rate=1&amp;play=1">Watch booster separation and return ↗</a>
-            <a href="?focus=world&amp;camera=site&amp;at=47&amp;range=400">See both pads at touchdown ↗</a>
+            <p>Stage separation occurs at 00:17. In physics flight, watch the booster turn and relight at 00:22. In the illustrated mission, boostback starts at 00:26 and the landing burn starts at 00:40.</p>
+            <a href="?flight=physics&amp;focus=world&amp;camera=booster&amp;at=22&amp;range=58&amp;rate=0.5&amp;play=1">Watch the physics boostback burn ↗</a>
+            <a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;at=26.25&amp;range=75&amp;rate=0.5&amp;play=1">Watch the illustrated return ↗</a>
+            <a href="?flight=illustrated&amp;focus=world&amp;camera=site&amp;at=47&amp;range=400">See both pads at illustrated touchdown ↗</a>
+            <a href="https://www.nasa.gov/blogs/commercialcrew/2026/02/13/nasas-spacex-crew-12-launch-milestones/">NASA · boostback and landing milestones ↗</a>
           </div>
           <div>
             <h3>Earth imagery</h3>
@@ -288,11 +292,7 @@
           <div>
             <h3>Reference frames and gravity</h3>
             <p>
-              The joined stack starts from rest with constant net acceleration. After release the
-              stages inherit its velocity and coast under uniform gravity. The booster turn, powered
-              return and upper-stage orbit insertion are illustrated. The final orbit uses two-body
-              gravity and Earth rotation. Flight time is compressed between events and runs at real
-              time during separation.
+              Physics flight integrates motion in a local vertical plane with uniform gravity and idealized engine inputs. Each stage carries its velocity through separation. Its attitude sets the direction of thrust, and surface contact ends its flight. The illustrated mission shows a planned pad recovery and orbital insertion. Both flights use the same Earth camera. The clock slows to real time at separation.
             </p>
             <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/">NASA Glenn · motion under gravity ↗</a>
             <a href="https://earth-info.nga.mil/?dir=wgs84&amp;action=wgs84"

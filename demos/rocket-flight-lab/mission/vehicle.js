@@ -45,8 +45,6 @@ export const dimensions = Object.freeze({
 });
 const shoulder = 3.5, capHeight = 3.9;
 const skirtBase = 1.10;
-// Visible bells in the reference elevation, used only as exterior silhouettes.
-const visibleBellOffsets = [-0.435, 0, 0.435];
 const paint = (color, metalness = 0.22, roughness = 0.52) =>
   new T.MeshStandardMaterial({ color, metalness, roughness });
 const white = paint(0xe1e0d8),
@@ -141,7 +139,7 @@ function engine(parent, base, scale) {
   ];
   const mat = paint(0x74655e, 0.6, 0.52);
   mat.side = T.DoubleSide;
-  mesh(
+  const bell = mesh(
     g,
     new T.LatheGeometry(
       outline.map(([r, y]) => new T.Vector2(r, y)),
@@ -149,6 +147,7 @@ function engine(parent, base, scale) {
     ),
     mat,
   );
+  bell.name = 'Engine bell';
   for (const [r, y] of outline.slice(1, -1)) band(g, y, r + 0.012, copper, 0.025);
   for (let j = 0; j < 8; j++) {
     const y = 0.16 + j * 0.065;
@@ -159,10 +158,7 @@ function engine(parent, base, scale) {
   cyl(g, 0.78, 1.21, 0.16, 0.2, black);
   return g;
 }
-function makePlume(parent, y, width, offsets = [0]) {
-  const group = new T.Group();
-  parent.add(group);
-  group.position.y = y;
+function makePlume(parent, y, width) {
   const points = [
     [0.65, 0],
     [0.95, -0.16],
@@ -212,11 +208,12 @@ function makePlume(parent, y, width, offsets = [0]) {
         gl_FragColor=vec4(color,opacity);
       }`,
   });
-  for (const x of offsets) {
-    const glow = mesh(group, geo, material, x);
-    if (offsets.length > 1) glow.scale.y = 1.8;
-  }
-  return { group, material };
+  const plume = mesh(parent, geo, material, 0, y, 0);
+  plume.name = 'Engine plume';
+  // Draw after the transparent imagery, clouds and atmosphere. The depth
+  // test still lets the vehicle, ground and tower occlude the exhaust.
+  plume.renderOrder = 6;
+  return plume;
 }
 function landingLeg(parent, angle) {
   const bearing = new T.Group();
@@ -368,20 +365,9 @@ export function buildVehicle() {
   // The upper-stage origin is at its lower exterior joint when assembled.
   upper.position.y = 13.6;
   const finishes = vehicleFinishes();
-  const aft = new T.Group();
-  aft.rotation.y = 0.45;
-  aft.position.y = skirtBase - 0.55;
-  booster.add(aft);
-  const bellShape = [[0.216, 0.02], [0.22, 0.048], [0.16, 0.32], [0.128, 0.57], [0.13, 0.68]];
-  const bellFinish = paint(0x252728, 0.64, 0.37);
-  bellFinish.side = T.DoubleSide;
-  for (const x of visibleBellOffsets) {
-    const bell = new T.Group();
-    bell.position.x = x;
-    aft.add(bell);
-    mesh(bell, new T.LatheGeometry(bellShape.map(([r, y]) => new T.Vector2(r, y)), 32), bellFinish);
-    band(bell, 0.025, 0.22, gunmetal, 0.018);
-  }
+  const boosterBellBase = skirtBase - 0.53;
+  const upperBellBase = -1.11;
+  engine(booster, boosterBellBase, 0.84);
   cyl(booster, skirtBase, 1.53, 0.68, 0.835, dark);
   cyl(booster, 1.53, 11.88, 0.835, 0.835, finishes.booster);
   cyl(booster, 11.88, 13.6, 0.835, 0.835, graphite, true);
@@ -406,7 +392,7 @@ export function buildVehicle() {
     legs.push(landingLeg(booster, (i * Math.PI) / 2 + 0.46));
     fins.push(gridFin(booster, (i * Math.PI) / 2));
   }
-  engine(upper, -1.11, 0.92);
+  engine(upper, upperBellBase, 0.92);
   cyl(upper, 0, shoulder, 0.835, 0.835, finishes.upper);
   band(upper, 0.01, 0.841, gunmetal, 0.065);
   band(upper, 0.2, 0.839, dark, 0.060);
@@ -415,8 +401,8 @@ export function buildVehicle() {
   rivets(upper, 0.835, [0.35, shoulder - 0.20]);
   const halves = [fairing(upper, -1, finishes.fairing), fairing(upper, 1, finishes.fairing)];
   addPayload(upper, finishes);
-  const lowerFlame = makePlume(aft, 0.02, 0.25, visibleBellOffsets),
-    upperFlame = makePlume(upper, -1.1, 0.54);
+  const lowerFlame = makePlume(booster, boosterBellBase, 0.50),
+    upperFlame = makePlume(upper, upperBellBase, 0.54);
   function articulate({ leg = 0, fin = 0, cover = 0, boosterFire = 0, upperFire = 0, time = 0 }) {
     legs.forEach((assembly) => assembly.pose(leg));
     fins.forEach((p) => (p.rotation.x = 0.04 + 1.4 * fin));
@@ -430,12 +416,12 @@ export function buildVehicle() {
       [lowerFlame, boosterFire],
       [upperFlame, upperFire],
     ]) {
-      plume.group.visible = intensity > 0.001;
-      plume.group.scale.y = intensity * (0.95 + 0.05 * Math.sin(time * 31));
+      plume.visible = intensity > 0.001;
+      plume.scale.y = intensity * (0.95 + 0.05 * Math.sin(time * 31));
       plume.material.uniforms.clock.value = time;
     }
   }
-  const moving = new Set([booster, upper, ...fins, ...halves, lowerFlame.group, upperFlame.group]);
+  const moving = new Set([booster, upper, ...fins, ...halves, lowerFlame, upperFlame]);
   for (const { pivot, foot, blade } of legs) {
     moving.add(pivot);
     moving.add(foot);

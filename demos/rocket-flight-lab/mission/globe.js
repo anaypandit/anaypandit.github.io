@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp, ease, makeRenderer, drawScene, size, orbitInput, surfaceLighting } from './scene.js';
 import { earthModel, missionPosition, launchSite, landingSite, fromWorld } from './world-state.js';
+import { freeFlightPosition } from './free-flight.js';
 import { buildVehicle, buildPlatform } from './vehicle.js';
 import { buildAccessLane, towerFoot } from './site-layout.js';
 import { siteImagery, siteSurface } from './site-surface.js';
@@ -57,9 +58,9 @@ function atmosphereShell() {
   return shell;
 }
 
-function trace(parent, key, color) {
-  const points = Array.from({ length: 301 }, (_, i) =>
-    V(...missionPosition(i / 5)[key].point).sub(V(...launchSite.point)));
+function trace(parent, samples, key, color) {
+  const origin = V(...launchSite.point);
+  const points = samples.map(sample => V(...sample[key].point).sub(origin));
   const geometry = new T.BufferGeometry().setFromPoints(points);
   const whole = new T.Line(geometry, new T.LineDashedMaterial({
     color, dashSize: 25000, gapSize: 14000, transparent: true, opacity: 0.45, depthWrite: false,
@@ -71,6 +72,17 @@ function trace(parent, key, color) {
     whole.material.opacity = opacity * 0.45;
     traveled.material.opacity = opacity;
     traveled.geometry.setDrawRange(0, Math.floor(clamp(time / 60) * 300) + 1);
+  };
+}
+
+function flightTraces(parent, positionAt) {
+  const samples = Array.from({ length: 301 }, (_, i) => positionAt(i / 5));
+  const group = new T.Group();
+  parent.add(group);
+  return {
+    group,
+    upper: trace(group, samples, 'upper', 0xff9966),
+    booster: trace(group, samples, 'booster', 0x87e6bf),
   };
 }
 
@@ -138,35 +150,41 @@ export async function createGlobe(canvas, redraw) {
   scene.add(reflectedLight);
   const vehicle = buildVehicle();
   scene.add(vehicle.root);
-  const paths = new T.Group();
-  cape.add(paths);
-  const ascent = trace(paths, 'upper', 0xff9966), recovery = trace(paths, 'booster', 0x87e6bf);
+  const traces = new Map();
+  let displayedTraces;
   const orbit = orbitInput(canvas, redraw, defaultPose, cameraLimits);
   const sky = new T.Color(0xa8bfd0), space = new T.Color(0x03070e), background = new T.Color();
   scene.fog = new T.FogExp2(sky, 0);
   const siteMid = V(...launchSite.point).addScaledVector(padOffset, .5);
   const midpointFix = { ...fromWorld(siteMid.toArray()), h: 0, point: siteMid.toArray() };
 
-  function render(time, showPaths = true, focus = 'auto') {
+  function render(time, showPaths = true, focus = 'auto', flightMode = 'physics') {
     const aspect = size(renderer, camera);
-    const state = missionPosition(time), { distance, yaw, pitch } = orbit.state;
+    const physics = flightMode === 'physics';
+    const positionAt = physics ? freeFlightPosition : missionPosition;
+    const state = positionAt(time), { distance, yaw, pitch } = orbit.state;
     const boosterPos = V(...state.booster.point), upperPos = V(...state.upper.point);
     const booster = vehicle.booster, upper = vehicle.upper;
     const boosterFrame = frameAt(state.booster);
-    const boosterMidpoint = 6.8;
+    const boosterMidpoint = 6.8, upperMidpoint = 2.6, jointHeight = 13.6;
     booster.quaternion.copy(boosterFrame);
     booster.rotateZ(state.boosterAngle);
-    if (!state.attached && state.booster.h > 0) {
-      // The exterior mesh starts at the tail. Once free, rotate about its
-      // midpoint while leaving the simulated stage translation independent.
-      const axialCenter = V(0, boosterMidpoint, 0);
-      const centerShift = axialCenter.clone().applyQuaternion(boosterFrame)
-        .sub(axialCenter.applyQuaternion(booster.quaternion));
-      boosterPos.addScaledVector(centerShift, ease(time, 17, 19));
-    }
     upper.quaternion.copy(frameAt(state.upper));
     upper.rotateZ(state.upperAngle);
-    upperPos.add(V(0, state.jointOffset, 0).applyQuaternion(upper.quaternion));
+    if (physics) {
+      // The integrator returns body centers. Mesh coordinates start at the
+      // base of each stage, so the offsets rotate with their respective bodies.
+      boosterPos.sub(V(0, boosterMidpoint, 0).applyQuaternion(booster.quaternion));
+      upperPos.sub(V(0, upperMidpoint, 0).applyQuaternion(upper.quaternion));
+    } else {
+      if (!state.attached && state.booster.h > 0) {
+        const axialCenter = V(0, boosterMidpoint, 0);
+        const centerShift = axialCenter.clone().applyQuaternion(boosterFrame)
+          .sub(axialCenter.applyQuaternion(booster.quaternion));
+        boosterPos.addScaledVector(centerShift, ease(time, 17, 19));
+      }
+      upperPos.add(V(0, state.jointOffset, 0).applyQuaternion(upper.quaternion));
+    }
     vehicle.articulate({
       leg: state.legs, fin: state.fins, cover: state.fairing,
       boosterFire: state.boosterLight, upperFire: state.upperLight, time,
@@ -175,11 +193,11 @@ export async function createGlobe(canvas, redraw) {
     const onBooster = focus === 'booster';
     const track = focus === 'site' ? midpointFix : onBooster ? state.booster : state.upper;
     const localFrame = frameAt(track);
-    // Start both follow views at the same point on the stack. Ease the framing
-    // toward the selected stage's center during the first moments of release.
-    const releaseFraming = ease(time, 17, 20);
-    const stackCenter = onBooster ? 10.5 : 10.5 - state.jointOffset;
-    const stageCenter = onBooster ? boosterMidpoint : 2.6;
+    // Keep both stages framed together while they are close, then follow the
+    // selected body. This offset moves the camera only.
+    const releaseFraming = physics ? ease(upperPos.distanceTo(boosterPos), jointHeight, 36) : ease(time, 17, 20);
+    const stackCenter = onBooster ? 10.5 : 10.5 - (physics ? jointHeight : state.jointOffset);
+    const stageCenter = onBooster ? boosterMidpoint : upperMidpoint;
     const aimHeight = T.MathUtils.lerp(stackCenter, stageCenter, releaseFraming);
     const center = focus === 'site' ? siteMid.clone() : (onBooster ? boosterPos : upperPos).clone().add(
       V(0, aimHeight, 0).applyQuaternion(onBooster ? booster.quaternion : upper.quaternion),
@@ -239,9 +257,14 @@ export async function createGlobe(canvas, redraw) {
     atmosphere.visible = atmosphere.material.uniforms.strength.value > .001;
 
     const lineOpacity = ease(Math.log(distance), Math.log(800), Math.log(6500));
-    paths.visible = showPaths && lineOpacity > 0;
-    ascent(time, lineOpacity);
-    recovery(time, lineOpacity);
+    if (displayedTraces) displayedTraces.group.visible = false;
+    if (showPaths && lineOpacity > 0) {
+      if (!traces.has(positionAt)) traces.set(positionAt, flightTraces(cape, positionAt));
+      displayedTraces = traces.get(positionAt);
+      displayedTraces.group.visible = true;
+      displayedTraces.upper(time, lineOpacity);
+      displayedTraces.booster(time, lineOpacity);
+    }
     drawScene(renderer, scene, camera);
     const projectAnchor = point => {
       const mark = point.clone().sub(eye).project(camera);
@@ -249,7 +272,7 @@ export async function createGlobe(canvas, redraw) {
       return { x: (mark.x + 1) / 2, y: (1 - mark.y) / 2 };
     };
     const showSiteLabels = distance <= 1200 && ((focus === 'site' && distance >= 140) ||
-      (onBooster && state.legs > 0 && state.booster.h < 800));
+      (onBooster && state.legs > 0 && boosterPos.distanceToSquared(V(...landingSite.point)) < 800 ** 2));
     const siteAnchors = showSiteLabels ? {
       launch: projectAnchor(V(towerFoot.x, 15.2, towerFoot.z).applyQuaternion(launch.quaternion).add(V(...launchSite.point))),
       landing: projectAnchor(V(...landingSite.point)),

@@ -237,7 +237,7 @@ body:has(.view-panel.expanded) {
 }
 .chapters {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(var(--chapter-count, 8), minmax(0, 1fr));
   border-top: 1px solid var(--edge);
 }
 .chapters button {
@@ -506,6 +506,7 @@ button:disabled {
 }
 .timeline-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 15px;
 }
@@ -515,6 +516,20 @@ button:disabled {
 .timeline-links .icon {
   width: 13px;
   height: 13px;
+}
+#engineReadout {
+  color: var(--ink);
+}
+#engineReadout.firing {
+  color: var(--orange);
+}
+@media (max-width: 650px) {
+  .timeline-top {
+    flex-wrap: wrap;
+  }
+  .timeline-links {
+    gap: 8px 12px;
+  }
 }
 @media (max-width: 480px) {
   .timeline-links .micro {
@@ -692,7 +707,7 @@ button:disabled {
   }
   .view-panel.expanded .chapters {
     grid-area: chapters;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--chapter-count, 8), minmax(0, 1fr));
     gap: 0;
   }
   .view-panel.expanded .chapters button {
@@ -713,6 +728,22 @@ button:disabled {
   }
 }
 @media (max-width: 375px) {
+  .view-panel.expanded .globe-window .view-tools {
+    flex-direction: row;
+    top: 8px;
+    right: 8px;
+  }
+  .view-panel.expanded .globe-window .view-tools button:last-child {
+    margin: 0;
+    box-shadow: none;
+  }
+  .view-panel.expanded .timeline-top h2, .view-panel.expanded #watchFlight {
+    display: none;
+  }
+  .view-panel.expanded .timeline-links {
+    width: 100%;
+    justify-content: space-between;
+  }
   .view-panel.expanded .chapters {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
