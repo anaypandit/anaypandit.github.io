@@ -39,7 +39,6 @@ async function run() {
     });
     await page.goto(base.href);
     const ready = () => page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
-    await page.waitForFunction(() => window.drawCounts.vehicleCanvas > 0);
     const section = (p, name) => p.locator('.section-nav [href="#' + name + '"]');
     async function checkSection(p, active) {
       await p.locator('#' + active).waitFor({ state: 'visible' });
@@ -48,11 +47,26 @@ async function run() {
         assert.equal(await p.locator('#' + id).isHidden(), true);
       }
     }
+    async function checkLaunchView(p) {
+      await checkSection(p, 'flight');
+      await p.waitForFunction(() => document.getElementById('worldCoords').textContent.includes('km'));
+      assert.equal(await p.locator('#earthPanel').getAttribute('aria-modal'), null);
+      assert.equal(await p.locator('#worldMode').inputValue(), 'booster');
+      assert.equal(await p.locator('#distanceValue').innerText(), '55 m');
+      assert.deepEqual(await p.locator('[data-range][aria-pressed="true"]').evaluateAll(
+        buttons => buttons.map(button => button.dataset.range)), ['55']);
+      assert.equal(await p.locator('#flightMode').inputValue(), 'illustrated');
+      assert.equal(await p.locator('#missionTime').inputValue(), '0');
+    }
+    await checkLaunchView(page);
+    assert.ok(await page.evaluate(() => window.drawCounts.globeCanvas > 0));
+    assert.equal(await page.evaluate(() => window.drawCounts.vehicleCanvas || 0), 0);
+    await section(page, 'vehicle').click();
     await checkSection(page, 'vehicle');
+    await page.waitForFunction(() => window.drawCounts.vehicleCanvas > 0);
     assert.equal(await page.locator('#vehiclePanel').getAttribute('aria-modal'), null);
     assert.equal(await page.locator('#vehicleCanvas').isVisible(), true);
     assert.equal(await page.locator('#detailFocus').inputValue(), 'stack');
-    assert.equal(await page.evaluate(() => window.drawCounts.globeCanvas || 0), 0);
     await page.locator('#detailFocus').selectOption('gear');
     await page.locator('#shareView').click();
     await page.waitForFunction(() => document.querySelector('#shareView').textContent === 'Copied');
@@ -83,9 +97,13 @@ async function run() {
     await page.goForward();
     await checkSection(page, 'flight');
     await ready();
-    console.log('PASS fresh inline Vehicle entry, shared inspection detail, focus and back/forward navigation');
+    console.log('PASS fresh Flight deck frames the rocket, optional Vehicle inspector sharing and back/forward navigation');
     const phone = await browser.newPage({viewport: {width: 320, height: 697}, isMobile: true, hasTouch: true});
     await phone.goto(base.href);
+    await checkLaunchView(phone);
+    const earthBounds = await phone.locator('#globeCanvas').boundingBox();
+    assert.ok(earthBounds.width >= 250 && earthBounds.height >= 200 && earthBounds.y < 697);
+    await section(phone, 'vehicle').click();
     await checkSection(phone, 'vehicle');
     await phone.waitForFunction(() => !document.getElementById('detailFocus').disabled &&
       document.getElementById('studioStatus').hidden);
@@ -107,7 +125,7 @@ async function run() {
     await section(phone, 'flight').click();
     await checkSection(phone, 'flight');
     await phone.close();
-    console.log('PASS 320 px mobile Vehicle layout, detail selection and flight navigation');
+    console.log('PASS 320 px mobile close-up launch view, Vehicle inspector and flight navigation');
     const flight = page.locator('#flightMode');
     assert.equal(await flight.inputValue(), 'illustrated', 'the flight tab opens the pad recovery');
     const oldSession = await browser.newPage({
@@ -118,16 +136,9 @@ async function run() {
       }] }] },
     });
     await oldSession.goto(base.href);
-    await checkSection(oldSession, 'vehicle');
-    await section(oldSession, 'flight').click();
-    await checkSection(oldSession, 'flight');
-    await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
-    assert.equal(await oldSession.locator('#flightMode').inputValue(), 'illustrated');
-    assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), 0, 'an old impact opens at launch');
-    assert.equal(await oldSession.locator('#worldMode').inputValue(), 'booster');
+    await checkLaunchView(oldSession);
     assert.equal(await oldSession.locator('#paths').getAttribute('aria-pressed'), 'false');
     assert.equal(await oldSession.locator('#missionRate').inputValue(), '2');
-    assert.match(await oldSession.locator('#distanceValue').textContent(), /km$/);
     await oldSession.goto(new URL('?flight=physics', base).href);
     await checkSection(oldSession, 'flight');
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
@@ -138,8 +149,25 @@ async function run() {
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
     assert.equal(await oldSession.locator('#flightMode').inputValue(), 'illustrated');
     assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), 0);
+    await oldSession.addInitScript(() => {
+      if (!location.search) localStorage.setItem('rfl-meridian-session-3-illustrated',
+        JSON.stringify({ time: 0, worldMode: 'booster', earthPose: [-0.5, 0.29, 17500000], openingOverview: true }));
+    });
+    await oldSession.goto(base.href);
+    await checkLaunchView(oldSession);
+    await oldSession.goto(new URL('?camera=globe', base).href);
+    await oldSession.waitForFunction(() => document.querySelector('[data-range="24000000"]').getAttribute('aria-pressed') === 'true');
+    assert.match(await oldSession.locator('#distanceValue').innerText(), /24,000 km/);
     await oldSession.close();
-    console.log('PASS legacy impact session migration and independent recovery and experiment progress');
+    const returning = await browser.newPage();
+    await returning.goto(new URL('?camera=site&range=250000&at=0', base).href);
+    await returning.waitForFunction(() => document.getElementById('worldCoords').textContent.includes('km'));
+    assert.equal(await returning.locator('#worldMode').inputValue(), 'site');
+    assert.equal(await returning.locator('#distanceValue').textContent(), '250 km');
+    await returning.goto(base.href);
+    await checkLaunchView(returning);
+    await returning.close();
+    console.log('PASS migrated launch overview and impact sessions, independent experiment progress and explicit Earth link');
     const coast = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await coast.goto(new URL('?flight=illustrated&at=17&camera=site&earthPose=0,0.28,155000&paths=1', base).href);
     await coast.waitForFunction(() => document.getElementById('worldCoords').textContent.includes('km'));
@@ -165,9 +193,7 @@ async function run() {
     await coast.close();
     console.log('PASS regional trajectory visible on the real Earth canvas at', pathPixels, 'pixels');
     const canvas = await page.locator('#globeCanvas').elementHandle();
-    const overviewRange = await page.locator('#distanceValue').innerText();
-    assert.match(overviewRange, /km$/);
-    assert.ok(parseFloat(overviewRange.replaceAll(',', '')) > 5000, 'fresh view frames Earth');
+    await checkLaunchView(page);
     await page.locator('#playMission').click();
     await page.waitForFunction(() => document.getElementById('distanceValue').textContent === '55 m' &&
       Number(document.getElementById('missionTime').value) > 0);

@@ -7,7 +7,7 @@ import { buildAccessLane, towerFoot } from './site-layout.js';
 import { siteImagery, siteSurface } from './site-surface.js';
 
 export const cameraLimits = Object.freeze({ min: 8, max: 38_000_000 });
-export const openingEarthRange = 17_500_000;
+const globeCenterRange = 17_500_000;
 const defaultPose = { yaw: -0.5, pitch: 0.29, distance: 55 };
 const V = (...args) => new T.Vector3(...args);
 const rad = Math.PI / 180, { a, f } = earthModel, b = a * (1 - f), e2 = f * (2 - f);
@@ -236,7 +236,7 @@ export async function createGlobe(canvas, redraw) {
     // Only beyond Earth's radius does the look-at point move toward the planetary centre.
     const rise = ease(Math.log(distance), Math.log(300), Math.log(6e6));
     let elevation = pitch + .77 * Math.cos(pitch) * rise;
-    const aim = center.clone().multiplyScalar(1 - ease(distance, 4e6, openingEarthRange));
+    const aim = center.clone().multiplyScalar(1 - ease(distance, 4e6, globeCenterRange));
     const sy = Math.sin(yaw), cy = Math.cos(yaw), eye = V();
     const placeEye = (angle) => eye.set(sy * Math.cos(angle), Math.sin(angle), cy * Math.cos(angle))
       .applyQuaternion(localFrame).multiplyScalar(distance).add(center);

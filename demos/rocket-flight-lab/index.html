@@ -15,9 +15,9 @@
     <link rel="stylesheet" href="mission/timeline.css" />
     <script src="icons.js" defer></script>
     <script type="importmap">
-      {"imports": {"./mission/globe.js": "./mission/globe.js?v=recovery-2", "./mission/world-state.js": "./mission/world-state.js?v=entry-1"}}
+      {"imports": {"./mission/globe.js": "./mission/globe.js?v=camera-1", "./mission/world-state.js": "./mission/world-state.js?v=entry-1"}}
     </script>
-    <script type="module" src="mission/deck.js?v=vehicle-1"></script>
+    <script type="module" src="mission/deck.js?v=camera-1"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to main content</a>
@@ -25,13 +25,13 @@
       <div class="mast-inner">
         <a class="brand" href="./"><img src="assets/mark.svg" width="31" height="31" alt="" />Rocket Flight Lab</a>
         <nav class="section-nav" aria-label="Explore Meridian">
-          <a href="#vehicle" aria-current="location">Vehicle</a><a href="#flight">Flight deck</a><a href="#site">Launch site</a>
+          <a href="#flight" aria-current="location">Flight deck</a><a href="#vehicle">Vehicle</a><a href="#site">Launch site</a>
         </nav>
         <a class="source-link" aria-label="Rocket Flight Lab on GitHub" href="https://github.com/anaypandit/rocket-flight-lab"><i data-icon="github"></i><span>GitHub</span></a>
       </div>
     </header>
     <main id="main" class="shell">
-      <section id="flight" hidden aria-labelledby="mission-title">
+      <section id="flight" aria-labelledby="mission-title">
         <header class="mission-heading">
           <div>
             <div class="mission-id"><span class="identity-lines" aria-hidden="true"></span> Mission RFL–02</div>
@@ -96,7 +96,7 @@
             <label for="distanceRange">Camera distance <output id="distanceValue" for="distanceRange">55 m</output></label>
             <input id="distanceRange" type="range" min="0" max="1000" step="1" value="125" aria-label="Camera distance from vehicle" />
             <div class="distance-presets" aria-label="Camera distance presets">
-              <button type="button" data-range="55">Vehicle</button>
+              <button type="button" data-range="55" aria-pressed="true">Vehicle</button>
               <button type="button" data-range="400">Both pads</button>
               <button type="button" data-range="250000">Coast</button>
               <button type="button" data-range="24000000">Earth</button>
@@ -158,7 +158,7 @@
         <div id="chapters" class="chapters" aria-label="Replay chapters"></div>
       </section>
       </section>
-      <section class="exhibit" id="vehicle" aria-labelledby="vehicle-heading">
+      <section class="exhibit" id="vehicle" hidden aria-labelledby="vehicle-heading">
         <header class="section-heading"><h1 id="vehicle-heading">Vehicle</h1><span class="section-meta">Meridian / RFL–02</span></header>
         <div class="vehicle-layout">
           <section class="panel view-panel" id="vehiclePanel" aria-labelledby="vehicleTitle">

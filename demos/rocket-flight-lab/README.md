@@ -1,15 +1,15 @@
 # Rocket Flight Lab
 
-Explore **Meridian**, a fictional 21 m two-stage rocket with one engine on each stage. The site opens in the 3D vehicle inspector. Open the flight deck to follow the stages from Cape Canaveral in one true-scale Earth view.
+Explore **Meridian**, a fictional 21 m two-stage rocket with one engine on each stage. The Flight deck opens with the Earth camera 55 m from the rocket. Press Play to follow the launch and booster return at Cape Canaveral.
 
 **[Watch the recovery replay](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=illustrated&focus=world&camera=booster&at=0&range=75&play=1)** · **[Jump to the recovery boostback burn](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=illustrated&focus=world&camera=booster&at=26.25&range=58&rate=0.5&play=1)** · **[See both pads at illustrated touchdown](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=illustrated&camera=site&at=47&range=400)** · **[Inspect the booster engine](https://anaypandit.github.io/demos/rocket-flight-lab/?focus=vehicle&detail=aft)**
 
-![Meridian in the 3D vehicle inspector, alongside its dimensions and engine count](preview.png)
+![The Flight deck showing Meridian at its launch tower with the Vehicle camera preset selected](preview.png)
 
 ## Explore the mission
 
-- A fresh visit opens on the assembled vehicle. Drag to rotate it, choose a detail such as the stage joint or landing gear, or separate the parts with *Exploded view*. The expand button opens the inspector full screen.
-- Choose *Open flight deck* to see Earth with Cape Canaveral marked. Play approaches the vehicle in the same view. Drag to orbit, or scroll, pinch, and use the distance slider to frame the vehicle, both pads, the coast, or the planet. Choosing a camera distance keeps that framing during playback.
+- The Flight deck starts with the *Vehicle* distance preset and follows the booster after separation. Drag to orbit or use the distance controls to frame both pads, the coast, or the whole Earth. Playback keeps your chosen distance.
+- Choose the *Vehicle* tab for the studio inspector. Drag to rotate the rocket, choose a detail such as the stage joint or landing gear, or separate the parts with *Exploded view*.
 - Select the booster or upper stage to follow it through the replay. Select the launch site to hold the camera between the pads. Both modes separate at 00:17. The timeline and stage readout identify the active burn.
 - Use *Copy view link* to share the mission time, camera pose, or inspection setup.
 

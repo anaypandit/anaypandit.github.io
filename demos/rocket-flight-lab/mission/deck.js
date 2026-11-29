@@ -1,4 +1,4 @@
-import { createGlobe, cameraLimits, openingEarthRange } from './globe.js';
+import { createGlobe, cameraLimits } from './globe.js';
 import { createVehicleCamera } from './vehicle-camera.js';
 import { missionPosition } from './world-state.js';
 import { freeFlightPosition, freeFlightChapters } from './free-flight.js';
@@ -122,20 +122,22 @@ function canDraw(kind) {
   if (expanded) return expanded.id === (kind === 'globe' ? 'earthPanel' : 'vehiclePanel');
   return !$(kind === 'globe' ? 'flight' : 'vehicle').hidden;
 }
-let worldMode = ['upper', 'site'].includes(saved.worldMode) ? saved.worldMode : 'booster';
+const hasCameraLink = ['camera', 'at', 'play', 'focus', 'earthPose', 'range', 'mode'].some(key => params.has(key));
+// An explicit flight-mode link may resume that flight's camera. The home page
+// always starts with the Vehicle framing, including visits from older sessions.
+const resumeCamera = ['physics', 'illustrated'].includes(params.get('flight')) && !hasCameraLink && saved.openingOverview !== true;
+let worldMode = resumeCamera && ['upper', 'site'].includes(saved.worldMode) ? saved.worldMode : 'booster';
 if (['upper', 'booster', 'site'].includes(params.get('camera'))) worldMode = params.get('camera');
 else if (['upper', 'booster'].includes(params.get('mode'))) worldMode = params.get('mode');
-const hasCameraLink = ['camera', 'at', 'play', 'focus', 'earthPose', 'range', 'mode'].some(key => params.has(key));
 const savedPose = Array.isArray(saved.earthPose) && saved.earthPose.length === 3 && saved.earthPose.every(Number.isFinite)
   ? saved.earthPose : null;
-let openingOverview = !hasCameraLink && time === 0 && worldMode === 'booster' && (!savedPose || saved.openingOverview === true);
 function persist() {
   try {
     const pose = globe?.orbit.state;
     localStorage.setItem(
       sessionKey(flightMode),
       JSON.stringify({ time, rate, worldMode, detail, exploded, flightMode, paths: showPaths,
-        earthPose: pose ? [pose.yaw, pose.pitch, pose.distance] : savedPose, openingOverview }),
+        earthPose: pose ? [pose.yaw, pose.pitch, pose.distance] : resumeCamera ? savedPose : null }),
     );
   } catch {}
 }
@@ -185,7 +187,7 @@ function draw() {
     $('distanceValue').textContent = formatted;
     for (const button of distanceButtons) {
       const preset = Number(button.dataset.range);
-      const selected = Math.abs(Math.log(distance / preset)) < 0.01 || (preset === 24000000 && openingOverview);
+      const selected = Math.abs(Math.log(distance / preset)) < 0.01;
       button.setAttribute('aria-pressed', String(selected));
     }
   }
@@ -252,7 +254,6 @@ function pause() {
 }
 function seek(t) {
   pause();
-  if (t > 0 && openingOverview) changeDistance(55, 1100);
   time = Math.min(60, Math.max(0, t));
   draw();
   updatePlay();
@@ -265,7 +266,6 @@ function toggle() {
   }
   if (time >= 60) time = 0;
   if (expanded === $('vehiclePanel')) expand(expanded);
-  if (openingOverview) changeDistance(55, 1800);
   playing = true;
   last = performance.now();
   updatePlay();
@@ -328,7 +328,6 @@ $('detailFocus').onchange = (e) => {
 };
 $('worldMode').value = worldMode;
 $('worldMode').onchange = (e) => {
-  if (openingOverview) changeDistance(e.target.value === 'site' ? 400 : 55);
   worldMode = e.target.value;
   requestDraw();
   persist();
@@ -355,7 +354,6 @@ const distanceButtons = [...document.querySelectorAll('[data-range]')];
 const distanceSlider = $('distanceRange');
 let distanceFrame = 0;
 function stopDistanceMove() {
-  openingOverview = false;
   cancelAnimationFrame(distanceFrame);
 }
 function changeDistance(target, duration = 750) {
@@ -516,8 +514,9 @@ let activeSection;
 function selectSection() {
   const target = $(location.hash.slice(1));
   const studioLink = params.get('focus') === 'vehicle' || params.get('mode') === 'hangar';
-  const flightLink = hasCameraLink || ['flight', 'paths', 'rate'].some(key => params.has(key));
-  const defaultSection = flightLink && !studioLink ? 'flight' : 'vehicle';
+  const inspectionOnly = !hasCameraLink && !['flight', 'paths', 'rate'].some(key => params.has(key))
+    && ['detail', 'explode', 'vehiclePose'].some(key => params.has(key));
+  const defaultSection = studioLink || inspectionOnly ? 'vehicle' : 'flight';
   const sectionId = target?.closest('#flight, #vehicle, #site')?.id || (target && activeSection) || defaultSection;
   activeSection = sectionId;
   for (const [link, section] of sections) {
@@ -606,8 +605,7 @@ async function initializeCamera(kind, create) {
       const meters = Number(params.get('range'));
       if (Number.isFinite(meters) && meters > 0) view.orbit.setDistance(meters);
       else if (params.get('camera') === 'globe') view.orbit.setDistance(24000000);
-      else if (openingOverview) view.orbit.setDistance(openingEarthRange);
-      else if (!hasCameraLink && savedPose) view.orbit.restore(savedPose);
+      else if (resumeCamera && savedPose) view.orbit.restore(savedPose);
     }
   } catch (error) {
     console.warn('3D camera unavailable', kind, error.message);
