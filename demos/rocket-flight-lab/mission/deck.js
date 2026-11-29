@@ -6,7 +6,7 @@ const chapters = [
     0,
     'On pad',
     'Launch ready',
-    'The full 21-meter stack stands beside the service tower. The upper stage and enclosed payload sit above the booster.',
+    'Meridian stands at a fictional Gujarat pad. The upper stage carries a small satellite beneath the rounded carbon-fiber fairing.',
   ],
   [
     3,
@@ -30,19 +30,19 @@ const chapters = [
     35,
     'Return',
     'Booster approach',
-    'The booster descends toward the ocean platform. Its landing legs unfold during the final approach.',
+    'The booster returns to the launch pad and unfolds its legs as it descends. The upper stage continues with the small satellite.',
   ],
   [
     47,
     'Touchdown',
     'Booster touchdown',
-    'The first stage settles onto the recovery deck. The upper stage continues along its separate path.',
+    'The booster touches down upright on its deployed feet at the pad where the mission began.',
   ],
   [
     54,
     'Coast',
     'Orbital coast',
-    'The upper stage coasts with the payload exposed. The recovered booster remains on the ocean platform.',
+    'The upper stage and payload coast above Earth. The first stage remains on the land pad in Gujarat.',
   ],
 ];
 const storageKey = 'rfl-meridian-session-1';
@@ -69,7 +69,8 @@ const params = new URLSearchParams(location.search),
   at = params.get('at');
 if (at !== null && at !== '' && Number.isFinite(+at)) time = Math.max(0, Math.min(60, +at));
 const cameras = {};
-const detailNames = ['stack', 'payload', 'joint', 'gear'];
+const detailNames = ['stack', 'payload', 'joint', 'gear', 'aft'];
+const aftPose = [0, 0.03, 1.15];
 let detail = detailNames.includes(saved.detail) ? saved.detail : 'stack';
 if (detailNames.includes(params.get('detail'))) detail = params.get('detail');
 if (['auto', 'upper', 'booster', 'hangar'].includes(params.get('mode'))) mode = params.get('mode');
@@ -251,7 +252,8 @@ chapters.forEach(([t, name]) => {
 $('detailFocus').value = detail;
 $('detailFocus').onchange = (e) => {
   detail = e.target.value;
-  vehicle?.orbit.reset();
+  if (detail === 'aft') vehicle?.orbit.restore(aftPose);
+  else vehicle?.orbit.reset();
   requestDraw();
   persist();
 };
@@ -436,6 +438,7 @@ async function initializeCamera(kind, create) {
     else vehicle = view;
     const pose = params.get(kind + 'Pose');
     if (pose) view.orbit.restore(pose.split(',').map(Number));
+    else if (kind === 'vehicle' && mode === 'hangar' && detail === 'aft') view.orbit.restore(aftPose);
   } catch {
     if (kind === 'vehicle' && mode === 'hangar') setMode('auto');
   } finally {

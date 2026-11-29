@@ -16,20 +16,18 @@ const v = (x, y, z) => new T.Vector3(x, y, z);
 function createSky(scene, redraw) {
   const loader = new T.TextureLoader();
   const range = loader.load(new URL('../assets/mission-range.webp', import.meta.url).href, redraw);
-  const sea = loader.load(new URL('../assets/ocean.webp', import.meta.url).href, redraw);
   const mat = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { space: { value: 0 }, atSea: { value: 0 }, range: { value: range }, sea: { value: sea } },
+    uniforms: { space: { value: 0 }, range: { value: range } },
     vertexShader:
       'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 dir;uniform float space;uniform float atSea;uniform sampler2D range;uniform sampler2D sea;
+    fragmentShader: `varying vec3 dir;uniform float space;uniform sampler2D range;
     void main(){vec3 n=normalize(dir);float az=atan(n.x,-n.z)/6.2831853+.5;
     float u=1.-abs(fract(az*1.75)*2.-1.);float lat=asin(clamp(n.y,-1.,1.));
     vec3 ground=texture2D(range,vec2(u,clamp(.48+lat*.94,0.002,.998))).rgb;
-    vec3 ocean=texture2D(sea,vec2(az,clamp(.5+lat/3.14159,0.002,.998))).rgb;
     vec3 cosmos=mix(vec3(.055,.11,.19),vec3(.007,.016,.035),smoothstep(-.35,.22,n.y));
-    gl_FragColor=vec4(mix(mix(ground,ocean,atSea),cosmos,space),1.);}`,
+    gl_FragColor=vec4(mix(ground,cosmos,space),1.);}`,
   });
   const sky = new T.Mesh(new T.SphereGeometry(800, 56, 36), mat);
   sky.renderOrder = -10;
@@ -41,7 +39,7 @@ function label(text) {
   c.width = 256;
   c.height = 64;
   const g = c.getContext('2d');
-  g.fillStyle = '#dfebe6';
+  g.fillStyle = '#1c292f';
   g.font = 'bold 34px monospace';
   g.textBaseline = 'middle';
   g.fillText(text, 3, 33);
@@ -53,17 +51,17 @@ function label(text) {
 }
 function scaleBay() {
   const group = new T.Group(),
-    grid = new T.GridHelper(54, 54, 0x70808b, 0x35434d);
-  grid.position.y = 0.012;
+    grid = new T.GridHelper(54, 54, 0x56646a, 0x839197);
+  grid.position.y = -0.025;
   grid.material.transparent = true;
   grid.material.opacity = 0.53;
   group.add(grid);
   const floor = new T.Mesh(
     new T.PlaneGeometry(75, 75),
-    new T.MeshStandardMaterial({ color: 0x222b30, roughness: 0.84, metalness: 0.08 }),
+    new T.MeshStandardMaterial({ color: 0x525d60, roughness: 0.84, metalness: 0.08 }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.01;
+  floor.position.y = -0.03;
   floor.receiveShadow = true;
   group.add(floor);
   const pts = [];
@@ -80,7 +78,7 @@ function scaleBay() {
   group.add(
     new T.LineSegments(
       new T.BufferGeometry().setFromPoints(pts),
-      new T.LineBasicMaterial({ color: 0x8eafa8 }),
+      new T.LineBasicMaterial({ color: 0x374b50 }),
     ),
   );
   return group;
@@ -101,17 +99,15 @@ export function createVehicleCamera(canvas, redraw) {
   const renderer = makeRenderer(canvas),
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 1, 0.09, 1200);
-  const studioColor = new T.Color(0x192128);
+  const studioColor = new T.Color(0x808c90);
   scene.environment = surfaceLighting();
   const sky = createSky(scene, redraw),
     stars = makeStars(scene, 690, 1400),
     vehicle = buildVehicle();
   scene.add(vehicle.root);
-  const launch = buildPlatform(false),
-    barge = buildPlatform(true);
-  barge.position.x = 96;
-  scene.add(launch, barge);
-  for (const object of [vehicle.root, launch, barge])
+  const pad = buildPlatform(false);
+  scene.add(pad);
+  for (const object of [vehicle.root, pad])
     object.traverse((child) => {
       if (child.isMesh && !child.material.transparent) {
         child.castShadow = true;
@@ -180,23 +176,31 @@ export function createVehicleCamera(canvas, redraw) {
     const { booster, upper } = vehicle;
     let follow = mode === 'auto' ? (t < 26 ? 'upper' : t < 49 ? 'booster' : 'upper') : mode;
     const padShot = t < 5,
-      landShot = follow === 'booster' && t >= 35,
-      atSea = landShot && !inspect;
-    const alt = inspect ? 0 : clamp(launchMotion * 1.25) * (atSea ? 1 - ease(t, 35, 44) : 1);
+      landShot = !inspect && follow === 'booster' && t >= 35;
+    const alt = inspect ? 0 : clamp(launchMotion * 1.25) * (landShot ? 1 - ease(t, 35, 44) : 1);
     const splitActive = t >= 17;
     let target = v(0, 10.5, 0),
       span = 26;
+    const feetDeployed = exploded || detail === 'stack' || detail === 'aft';
     if (inspect) {
       booster.position.set(0, 0, 0);
       upper.position.set(0, 13.6 + (exploded ? 3.2 : 0), 0);
       booster.rotation.set(0, 0, 0);
       upper.rotation.set(0, 0, 0);
-      vehicle.articulate({ leg: exploded ? 1 : 0, fin: exploded ? 1 : 0, cover: exploded ? 0.34 : 0 });
+      vehicle.articulate({
+        leg: feetDeployed ? 1 : 0,
+        fin: exploded ? 1 : 0,
+        cover: exploded ? 0.34 : 0,
+      });
       target.y = exploded ? 12.1 : 10.5;
       span = exploded ? 30 : 25;
       if (detail === 'payload') {
         target.y = upper.position.y + 5.2;
         span = exploded ? 8.8 : 6.3;
+      }
+      if (detail === 'aft') {
+        target.y = 0.85;
+        span = 4.8;
       }
       if (detail === 'joint') {
         target.y = 13.15 + (exploded ? 1.4 : 0);
@@ -218,7 +222,7 @@ export function createVehicleCamera(canvas, redraw) {
         const far = ease(t, 22, 57);
         upper.position.add(v(separation * 8 + far * 84, separation * 9 + far * 42, 0));
         upper.rotation.z = tilt - separation * 0.26 - far * 0.58;
-        booster.position.x += separation * 3 + returning * 80;
+        booster.position.x = (booster.position.x + separation * 3) * (1 - returning);
         booster.position.y += separation * 3 - returning * 28 - landing * 23;
         booster.rotation.z = tilt * (1 - separation) + Math.sin(Math.PI * ease(t, 17, 28)) * 1.85;
       }
@@ -248,8 +252,7 @@ export function createVehicleCamera(canvas, redraw) {
     }
     booster.visible = inspect || !splitActive || follow === 'booster' || t < 25;
     upper.visible = inspect || !splitActive || follow === 'upper' || t < 25;
-    launch.visible = !inspect && !atSea && t < 12;
-    barge.visible = atSea;
+    pad.visible = !inspect && (t < 12 || landShot);
     hangar.visible = inspect;
     sky.visible = !inspect;
     stars.visible = !inspect && alt > 0.65;
@@ -257,38 +260,36 @@ export function createVehicleCamera(canvas, redraw) {
     const spaceEarth = !inspect && alt > 0.8;
     horizon.visible = spaceEarth;
     horizon.position.set(target.x + 8, target.y - 258, target.z - 135);
-    shadow.visible = inspect || t < 7 || atSea;
+    shadow.visible = inspect || t < 7 || landShot;
     shadow.position.set(inspect ? 0 : booster.position.x, 0.02, booster.position.z);
     shadow.material.opacity = inspect ? 0.8 : 1 - clamp(booster.position.y / 14);
-    vapor.update(t, atSea);
+    vapor.update(t, landShot);
     vapor.mesh.visible &&= !inspect;
-    const groundLighting = inspect || t < 9 || atSea;
+    const groundLighting = inspect || t < 9 || landShot;
     sun.castShadow = groundLighting;
     const key = groundLighting
       ? inspect
-        ? 'studio' + exploded
-        : (atSea ? 'deck' : 'pad') + Math.min(t, 47)
+        ? 'studio' + exploded + feetDeployed
+        : (landShot ? 'return' : 'launch') + Math.min(t, 47)
       : '';
     if (key !== shadowState) {
       shadowState = key;
       renderer.shadowMap.needsUpdate = groundLighting;
     }
-    const litX = atSea ? 96 : 0;
-    sun.position.set(litX - 15, 31, 20);
-    sun.target.position.set(litX, 5, 0);
+    sun.position.set(-15, 31, 20);
+    sun.target.position.set(0, 5, 0);
     scene.background = inspect ? studioColor : null;
     const distance =
       (span / (2 * Math.tan((camera.fov * Math.PI) / 360)) / orbit.state.zoom) *
       Math.max(1, 0.72 / aspect);
     const pitch = orbit.state.pitch + (spaceEarth ? 0.15 : 0);
-    // Keep an orbiting ground camera above the deck even at maximum zoom.
+    // Keep an orbiting ground camera above the pad even at maximum zoom.
     const minPitch = groundLighting
       ? Math.asin(clamp((0.28 - target.y) / distance, -1, 1))
       : -Math.PI / 2;
     frameCamera(camera, target, distance, orbit.state.yaw, Math.max(pitch, minPitch));
     sky.position.copy(camera.position);
     sky.material.uniforms.space.value = alt;
-    sky.material.uniforms.atSea.value = atSea ? 1 : 0;
     drawScene(renderer, scene, camera);
   }
   return { render, orbit };

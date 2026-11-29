@@ -37,18 +37,17 @@ export function createPadVapor() {
   const mesh = new T.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
-  function update(t, sea) {
-    const start = sea ? 42 : 2.8,
-      duration = sea ? 4.8 : 3.5;
+  function update(t, returning) {
+    const start = returning ? 42 : 2.8,
+      duration = returning ? 4.8 : 3.5;
     mesh.visible = t >= start && t < start + duration + 3.3;
     if (!mesh.visible) return;
-    mesh.position.x = sea ? 96 : 0;
     for (let i = 0; i < count; i++) {
       const birth = start + (i / (count - 1)) * duration,
         age = t - birth,
         angle = i * 2.39996 + 0.35;
       const u = Math.max(0, Math.min(1, age / 3.3)),
-        radius = (0.3 + u * (sea ? 6.6 : 6)) * (0.86 + 0.13 * Math.sin(i * 3.2));
+        radius = (0.3 + u * (returning ? 6.6 : 6)) * (0.86 + 0.13 * Math.sin(i * 3.2));
       puff.setXYZW(
         i,
         Math.cos(angle) * radius + u * u * 1.7,
@@ -56,7 +55,7 @@ export function createPadVapor() {
         Math.sin(angle) * radius,
         1.05 + u * 3.0,
       );
-      const intensity = sea ? 0.34 : 0.52;
+      const intensity = returning ? 0.34 : 0.52;
       life.setXY(
         i,
         age > 0 && u < 1 ? intensity * Math.min(1, age / 0.3) * (1 - u) ** 1.45 : 0,

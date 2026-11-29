@@ -82,7 +82,9 @@ export async function createGlobe(canvas, redraw, recording = null) {
   scene.add(atmosphere);
   scene.add(new T.AmbientLight(0xc4d5e5, 0.66));
   const sun = new T.DirectionalLight(0xfff2df, 2.15);
-  sun.position.set(2, 1.5, 2.7);
+  // Exhibition daylight on the Indian subcontinent. Recorded tracks keep the original light.
+  if (recording) sun.position.set(2, 1.5, 2.7);
+  else sun.position.set(2.6, 1.7, -1.1);
   scene.add(sun);
   const vehicle = buildVehicle();
   scene.add(vehicle.root);
@@ -113,28 +115,22 @@ export async function createGlobe(canvas, redraw, recording = null) {
   const ascent = trace('upper', 0xff9966),
     recovery = recording ? null : trace('booster', 0x87e6bf);
   const first = sample(0).upper;
-  const orbit = orbitInput(canvas, redraw, {
-    yaw: recording ? Math.PI / 2 + first.lon * rad : -0.1,
-    pitch: recording ? first.lat * rad : 0.27,
+  const overviewPose = {
+    yaw: Math.PI / 2 + (first.lon - (recording ? 0 : 16)) * rad,
+    pitch: (first.lat + (recording ? 0 : 5)) * rad,
     zoom: 1,
-  });
-  const launch = recording ? null : buildPlatform(false),
-    barge = recording ? null : buildPlatform(true);
-  const surfaces = [],
-    chaseFog = new T.FogExp2(daySky, 0),
-    derivatives = renderer.capabilities.isWebGL2 || renderer.extensions.has('OES_standard_derivatives');
-  for (const [pad, p] of [
-    [launch, sample(0).upper],
-    [barge, sample(total).booster],
-  ])
-    if (pad) {
-      pad.position.set(...p.point);
-      pad.quaternion.copy(frameAt(p));
-      const ground = siteSurface(pad === barge, a, derivatives);
-      pad.add(ground);
-      surfaces.push(ground);
-      scene.add(pad);
-    }
+  };
+  const orbit = orbitInput(canvas, redraw, overviewPose);
+  const pad = recording ? null : buildPlatform(false);
+  const derivatives = renderer.capabilities.isWebGL2 || renderer.extensions.has('OES_standard_derivatives');
+  const ground = pad ? siteSurface(a, derivatives) : null;
+  const chaseFog = new T.FogExp2(daySky, 0);
+  if (pad) {
+    pad.position.set(...first.point);
+    pad.quaternion.copy(frameAt(first));
+    pad.add(ground);
+    scene.add(pad);
+  }
 
   function render(t, showPaths = true, view = 'globe') {
     const aspect = size(renderer, camera),
@@ -200,8 +196,14 @@ export async function createGlobe(canvas, redraw, recording = null) {
       const zoom = orbit.state.zoom,
         span = m.attached ? 32 : view === 'booster' ? 22 : 16;
       const d = ((span / (2 * Math.tan((camera.fov * rad) / 2))) * Math.max(1, 0.8 / aspect)) / zoom;
-      const yaw = orbit.state.yaw,
-        pitch = clamp(orbit.state.pitch, 0.035, 1.45);
+      // Orient a fresh exhibit chase above the horizon in its local frame. Preserve
+      // pointer/keyboard orbit and shared camera pose relative to that starting view.
+      const yaw = recording ? orbit.state.yaw : orbit.state.yaw - overviewPose.yaw + 0.45,
+        pitch = clamp(
+          recording ? orbit.state.pitch : orbit.state.pitch - overviewPose.pitch + 0.14,
+          0.035,
+          1.45,
+        );
       const offset = V(
         d * Math.sin(yaw) * Math.cos(pitch),
         d * Math.sin(pitch),
@@ -214,7 +216,7 @@ export async function createGlobe(canvas, redraw, recording = null) {
     paths.visible = showPaths && global;
     ascent(t);
     recovery?.(t);
-    if (launch) launch.visible = barge.visible = !global;
+    if (pad) pad.visible = !global;
     // A worldwide cloud mosaic cannot resolve an individual launch site at ground level.
     clouds.visible = global || track.h > 9000;
     atmosphere.visible = global || track.h > 120000;
@@ -227,12 +229,9 @@ export async function createGlobe(canvas, redraw, recording = null) {
       chaseFog.density = 0.00012 * (1 - ease(track.h, 1000, 20000));
     }
     const detail = global ? 0 : 1 - ease(track.h, 3500, 16000);
-    for (const ground of surfaces) {
-      ground.visible = detail > 0;
-      if (!ground.visible) continue;
+    if (ground) ground.visible = detail > 0;
+    if (ground?.visible) {
       const uniforms = ground.material.uniforms;
-      ground.worldToLocal(uniforms.eye.value.copy(camera.position));
-      uniforms.clock.value = t;
       uniforms.haze.value.copy(skyColor);
       uniforms.density.value = scene.fog ? chaseFog.density : 0;
       uniforms.detail.value = detail;
@@ -266,7 +265,7 @@ export async function createGlobe(canvas, redraw, recording = null) {
     });
     map.dispose();
     cloud.dispose();
-    surfaces.forEach((ground) => ground.material.dispose());
+    ground?.material.dispose();
   }
   return { render, orbit, dispose };
 }

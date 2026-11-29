@@ -20,145 +20,137 @@ function seeded(seed) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 
-function stencil(g, label, x, y, size, color = '#384147') {
+function stencil(g, label, x, y, size, color = '#d8dce0') {
   g.fillStyle = color;
   g.font = 'bold ' + size + 'px monospace';
   g.fillText(label, x, y);
 }
 
-function paintSurface(part) {
+function verticalMark(g, label, x, top, step, size) {
+  g.save();
+  g.textAlign = 'center';
+  g.fillStyle = '#e9ebea';
+  g.font = '500 ' + size + 'px sans-serif';
+  [...label].forEach((letter, i) => g.fillText(letter, x, top + i * step));
+  g.restore();
+}
+
+function tricolour(g, x, y) {
+  const width = 106, height = 69, stripe = height / 3;
+  for (const [i, color] of ['#ec984b', '#e9e9e4', '#298754'].entries()) {
+    g.fillStyle = color;
+    g.fillRect(x - width / 2, y + i * stripe, width, stripe);
+  }
+  g.save();
+  g.translate(x, y + height / 2);
+  g.strokeStyle = '#202a60';
+  g.lineWidth = 1.3;
+  g.beginPath();
+  g.arc(0, 0, 9, 0, Math.PI * 2);
+  g.stroke();
+  g.beginPath();
+  for (let i = 0; i < 24; i++) {
+    const angle = i * Math.PI / 12;
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(angle) * 9, Math.sin(angle) * 9);
+  }
+  g.lineWidth = 0.65;
+  g.stroke();
+  g.restore();
+}
+
+// Broad vertical light sources give dark curved lacquer a legible, camera-dependent reflection.
+function lacquerReflections() {
+  const g = canvas(256, 128);
+  const sky = g.createLinearGradient(0, 0, 0, 128);
+  for (const [stop, color] of [[0, '#a4b5c3'], [.47, '#879192'], [.56, '#424a4e'], [1, '#24282c']])
+    sky.addColorStop(stop, color);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 128);
+  for (const [x, w, strength] of [[24, 25, 0.95], [111, 12, 0.8], [187, 33, 0.9]]) {
+    const light = g.createLinearGradient(x, 0, x + w, 0);
+    light.addColorStop(0, 'rgba(241,239,229,0)');
+    light.addColorStop(0.45, 'rgba(241,239,229,' + strength + ')');
+    light.addColorStop(0.65, 'rgba(241,239,229,' + strength + ')');
+    light.addColorStop(1, 'rgba(241,239,229,0)');
+    g.fillStyle = light;
+    g.fillRect(x, 22, w, 76);
+  }
+  const map = texture(g);
+  map.mapping = T.EquirectangularReflectionMapping;
+  return map;
+}
+
+function paintSurface(part, reflections) {
   const width = 768;
   const height = { booster: 1536, upper: 688, fairing: 688 }[part];
   const g = canvas(width, height);
   const rand = seeded(height + part.length);
-  g.fillStyle = part === 'fairing' ? '#e9e9e4' : '#dedfd9';
-  g.fillRect(0, 0, width, height);
-  // Fine paint grain and subtle variation between adjacent sheets remain visible when zoomed in.
-  const pixels = g.getImageData(0, 0, width, height);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const grain = (rand() - 0.5) * 7;
-    for (let channel = 0; channel < 3; channel++) pixels.data[i + channel] += grain;
-  }
+  const woven = part === 'fairing';
+  const pixels = g.createImageData(width, height);
+  // Alternating two-over-two bundles give the nose a diagonal twill at close range.
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      let value = 38 + 3 * (rand() - 0.5);
+      if (woven) {
+        const warp = (Math.floor(x / 7) + Math.floor(y / 7)) % 4 < 2;
+        const thread = (warp ? x : y) % 7;
+        value = 29 + (warp ? 25 : 0) + 12 * Math.sin(Math.PI * thread / 7)
+          + (thread % 2) * 3 + rand() * 2;
+      }
+      pixels.data[i] = value;
+      pixels.data[i + 1] = value + 2;
+      pixels.data[i + 2] = value + 4;
+      pixels.data[i + 3] = 255;
+    }
   g.putImageData(pixels, 0, 0);
   const rows = {
-    booster: [0.04, 0.17, 0.35, 0.55, 0.75, 0.94],
-    upper: [0.06, 0.27, 0.58, 0.89],
-    fairing: [0.48, 0.91],
+    booster: [0.06, 0.34, 0.68, 0.94],
+    upper: [0.06, 0.48, 0.94],
+    fairing: [0.94],
   }[part];
-  for (let strip = 0; strip < 8; strip++) {
-    const x = (strip * width) / 8;
-    g.fillStyle = strip % 3 === 1 ? 'rgba(255,255,247,.09)' : 'rgba(86,90,84,.028)';
-    g.fillRect(x, 0, width / 8, height);
-    g.fillStyle = 'rgba(104,108,105,.31)';
-    g.fillRect(x, 0, 1, height);
-  }
   for (const fraction of rows) {
     const y = Math.round(fraction * height);
-    g.fillStyle = '#a6aca7';
-    g.fillRect(0, y, width, 1.6);
-    g.fillStyle = '#efefe8';
-    g.fillRect(0, y + 2, width, 1.3);
-    for (let x = 6; x < width; x += 13) {
-      g.fillStyle = 'rgba(99,105,101,.58)';
-      g.fillRect(x, y - 3, 1.6, 1.6);
-    }
+    g.fillStyle = '#282c2e';
+    g.fillRect(0, y, width, 2);
+    g.fillStyle = '#52575a';
+    g.fillRect(0, y + 2, width, 1);
   }
-
-  if (part === 'booster') {
-    const patina = g.createLinearGradient(0, height * 0.68, 0, height);
-    patina.addColorStop(0, 'rgba(85,78,67,0)');
-    patina.addColorStop(0.77, 'rgba(103,93,76,.10)');
-    patina.addColorStop(1, 'rgba(63,56,48,.46)');
-    g.fillStyle = patina;
-    g.fillRect(0, height * 0.68, width, height * 0.32);
-    for (let i = 0; i < 65; i++) {
-      const x = rand() * width,
-        y = height * (0.87 + rand() * 0.1);
-      const streak = g.createLinearGradient(x, y, x, height);
-      streak.addColorStop(0, 'rgba(71,63,48,0)');
-      streak.addColorStop(1, 'rgba(71,63,48,.06)');
-      g.fillStyle = streak;
-      g.fillRect(x, y, rand() * 4 + 1, height - y);
-    }
-    g.fillStyle = '#c96536';
-    g.fillRect(0, 103, width, 47);
-    g.fillStyle = '#565957';
-    g.fillRect(0, 152, width, 5);
-    for (const x of [95, 479]) {
-      g.save();
-      g.translate(x, 843);
-      g.rotate(-Math.PI / 2);
-      g.fillStyle = '#303b40';
-      g.font = 'bold 71px sans-serif';
-      g.fillText('MERIDIAN', 0, 0);
-      g.restore();
-      stencil(g, 'RFL / 02', x - 48, 965, 21);
-      g.fillRect(x - 48, 977, 97, 3);
-      stencil(g, 'STAGE 01', x - 48, 1001, 12);
-    }
-  }
-
-  if (part === 'upper') {
-    for (let j = 0; j < 16; j++) {
-      if (j % 2 === 0) {
-        g.fillStyle = '#42484a';
-        g.fillRect((j * width) / 16, 45, width / 16, 18);
+  if (!woven) {
+    // The hull carries Meridian lettering. The Indian tricolour references the design's origin.
+    for (const x of [65, 449]) {
+      if (part === 'booster') {
+        verticalMark(g, 'MERIDIAN', x, 124, 83, 73);
+        stencil(g, 'RFL  /  02', x - 30, 1240, 11, '#929a9c');
+      } else {
+        tricolour(g, x, 68);
+        verticalMark(g, 'RFL', x, 292, 88, 70);
+        stencil(g, '02', x - 10, 566, 17);
       }
     }
-    for (const x of [56, 440]) {
-      stencil(g, '02', x, 282, 69);
-      stencil(g, 'MERIDIAN', x, 305, 15);
-      g.fillRect(x, 314, 66, 2);
+    // Fine access-panel outlines stay secondary to the continuous satin silhouette.
+    for (const [x, y] of [[width * 0.34, height * 0.26], [width * 0.82, height * 0.79]]) {
+      g.fillStyle = '#373c3e';
+      g.fillRect(x, y, 50, 61);
+      g.strokeStyle = '#5b6062';
+      g.lineWidth = 1;
+      g.strokeRect(x, y, 50, 61);
+      g.fillStyle = '#989c9b';
+      for (const dx of [4, 45])
+        for (const dy of [4, 55]) g.fillRect(x + dx, y + dy, 1.7, 1.7);
+      g.fillStyle = '#777e80';
+      g.fillRect(x + 7, y + 12, 19, 1.5);
     }
   }
-
-  if (part === 'fairing') {
-    g.fillStyle = '#bf6039';
-    g.fillRect(0, height * (1 - 0.52 / 3.5), width, (height * 0.09) / 3.5);
-    for (const x of [24, 408]) {
-      g.save();
-      g.translate(x, height * 0.6);
-      g.fillStyle = '#b85833';
-      for (let j = 0; j < 3; j++) {
-        g.beginPath();
-        g.moveTo(j * 12, 0);
-        g.lineTo(j * 12 + 15, -23);
-        g.lineTo(j * 12 + 23, -23);
-        g.lineTo(j * 12 + 8, 0);
-        g.fill();
-      }
-      g.restore();
-      stencil(g, 'RFL–02', x, height * 0.6 + 18, 12);
-    }
-  }
-
-  // Small inspection covers are painted on the cylindrical skin and follow its curvature.
-  for (const [x, y] of [
-    [width * 0.35, height * 0.38],
-    [width * 0.86, height * 0.81],
-  ]) {
-    const scale = part === 'booster' ? 1 : 0.73;
-    g.save();
-    g.translate(x, y);
-    g.scale(scale, scale);
-    g.fillStyle = '#d0d2ca';
-    g.fillRect(0, 0, 53, 65);
-    g.strokeStyle = '#777f7b';
-    g.lineWidth = 1.5;
-    g.strokeRect(0, 0, 53, 65);
-    for (const ix of [3, 48])
-      for (const iy of [4, 58]) {
-        g.fillStyle = '#7e827c';
-        g.fillRect(ix, iy, 2.5, 2.5);
-      }
-    g.fillStyle = '#c19369';
-    g.fillRect(9, 11, 33, 5);
-    g.fillStyle = '#777d79';
-    for (let i = 0; i < 4; i++) g.fillRect(10, 27 + i * 5, 22 - (i % 2) * 6, 1.8);
-    g.restore();
-  }
-  const map = texture(g);
-  return new T.MeshStandardMaterial({ map, metalness: 0.2, roughness: 0.5 });
+  return new T.MeshPhysicalMaterial({
+    map: texture(g),
+    envMap: reflections,
+    metalness: woven ? 0.29 : 0.48,
+    roughness: woven ? 0.33 : 0.31,
+    clearcoat: woven ? 0.47 : 0.34,
+    clearcoatRoughness: woven ? 0.23 : 0.29,
+  });
 }
 
 function insulation() {
@@ -237,13 +229,15 @@ function solarCells() {
 }
 
 export function vehicleFinishes() {
-  if (!finishes)
+  if (!finishes) {
+    const reflections = lacquerReflections();
     finishes = {
-      booster: paintSurface('booster'),
-      upper: paintSurface('upper'),
-      fairing: paintSurface('fairing'),
+      booster: paintSurface('booster', reflections),
+      upper: paintSurface('upper', reflections),
+      fairing: paintSurface('fairing', reflections),
       blanket: insulation(),
       cells: solarCells(),
     };
+  }
   return finishes;
 }

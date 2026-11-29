@@ -84,6 +84,10 @@ async function run() {
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     assert.equal(await page.locator('#vehicleState').innerText(), 'Exploded assembly');
     assert.equal(await page.locator('#detailFocus').inputValue(), 'payload');
+    await page.goto(new URL('?focus=vehicle&mode=hangar&detail=aft&explode=0', base).href);
+    await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+    assert.equal(await page.locator('#detailFocus').inputValue(), 'aft');
+    assert.equal(await page.locator('#vehicleState').innerText(), 'Assembled vehicle');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Seek to On pad at 0 seconds' }).click();
     await page.locator('[data-expand="earthPanel"]').click();

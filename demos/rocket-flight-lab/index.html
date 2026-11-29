@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0c0f12" />
     <meta
       name="description"
-      content="Explore Meridian, a full-scale two-stage launch vehicle, with synchronized 3D Earth and vehicle cameras, staging, and booster recovery."
+      content="Explore Meridian, an independent 3D interpretation of OmSpace’s Infinity One. Inspect the vehicle and follow a small-satellite mission and vertical pad return over western India."
     />
     <title>Meridian flight deck · Rocket Flight Lab</title>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
@@ -35,8 +35,7 @@
           <div class="eyebrow"><span class="signal-bars" aria-hidden="true"></span> Mission control</div>
           <h1>Meridian flight deck</h1>
           <p class="intro-meta">
-            <span class="vehicle-id">RFL–02</span><span class="meta-divider"></span>Two-stage launcher ·
-            Reusable booster
+            <span class="vehicle-id">RFL–02</span><span class="meta-divider"></span>An independent study of OmSpace’s Infinity One
           </p>
         </div>
         <div class="primary-actions">
@@ -93,6 +92,7 @@
                   <option value="payload">Payload section</option>
                   <option value="joint">Stage joint</option>
                   <option value="gear">Landing gear</option>
+                  <option value="aft">Booster outlets</option>
                 </select></label
               ><button class="scene-button" id="explode" aria-pressed="false" hidden>
                 Exploded view
@@ -206,57 +206,88 @@
           </header>
           <dl class="record-grid">
             <div>
-              <dt>Stack height</dt>
+              <dt>Model height</dt>
               <dd>21.0 <small>m</small></dd>
             </div>
             <div>
-              <dt>Booster diameter</dt>
-              <dd>1.67 <small>m</small></dd>
+              <dt>Visible booster outlets</dt>
+              <dd>03 <small>front view</small></dd>
             </div>
             <div>
-              <dt>Upper body diameter</dt>
-              <dd>1.52 <small>m</small></dd>
+              <dt>Payload mission</dt>
+              <dd>Small satellite</dd>
             </div>
             <div>
-              <dt>Stages</dt>
-              <dd>02</dd>
+              <dt>First-stage recovery</dt>
+              <dd>Vertical landing</dd>
             </div>
           </dl>
         </section>
       </div>
+      <section class="panel program-region" aria-labelledby="regionTitle">
+        <header class="panel-head">
+          <h2 id="regionTitle"><i data-icon="globe"></i>OmSpace in Gujarat</h2>
+          <span class="micro">Western India</span>
+        </header>
+        <div class="region-layout">
+          <figure class="region-figure">
+            <div class="region-map" role="img" aria-label="Regional map with Sanand just west of Ahmedabad and Dholera to the south, near the Gulf of Khambhat.">
+              <span class="region-pin ahmedabad"><b>Ahmedabad</b></span>
+              <span class="region-pin sanand"><b>Sanand</b></span>
+              <span class="region-pin dholera"><b>Dholera</b></span>
+              <span class="region-water">Gulf of Khambhat</span>
+            </div>
+            <figcaption>Town locations · 15 Jan 2024 · <a href="https://worldview.earthdata.nasa.gov/?v=70.65,21.72,74.05,23.38&amp;t=2024-01-15&amp;l=MODIS_Terra_CorrectedReflectance_TrueColor">NASA Terra / MODIS ↗</a></figcaption>
+          </figure>
+          <div class="region-context">
+            <dl>
+              <dt>Ahmedabad</dt><dd>OmSpace’s corporate office is in Ambli.</dd>
+              <dt>Sanand</dt><dd>The company lists its manufacturing hub in the Iyava industrial area.</dd>
+              <dt>Near Dholera</dt><dd>AROM, the separate sounding rocket, flew from Bavaliyari in March 2026 and returned by parachute.</dd>
+            </dl>
+            <p>Meridian uses a fictional land pad in Gujarat. The public sources reviewed do not identify an operational Infinity One launch or landing pad.</p>
+          </div>
+        </div>
+      </section>
       <details class="panel reference-panel" id="references">
         <summary>
           <span><i data-icon="book"></i>Research and model fidelity</span><i data-icon="down"></i>
         </summary>
         <div class="reference-grid">
           <div>
-            <h3>Vehicle scale</h3>
-            <p>
-              Meridian uses the approximate 21 m length and the 1.67 m and 1.52 m stage-body diameters
-              NASA documented for Falcon 1. The mesh uses meters. Exterior details, the payload, and
-              recovery hardware are original to this fictional vehicle.
-            </p>
-            <a
-              href="https://www.nasa.gov/wp-content/uploads/2025/04/expansion-wff-launch-range-final-ea-fonsi.pdf"
-              >NASA Wallops environmental assessment · Appendix A ↗</a
-            >
+            <h3>Exterior and scale</h3>
+            <p>OmSpace’s vehicle illustration shows a charcoal barrel, a rounded carbon-fiber fairing
+              that meets the body flush, white vertical lettering, and long landing legs. Meridian
+              follows that silhouette at the flight lab’s 21 m exhibit scale. The reference supplies
+              no dimensioned drawing. The model carries Meridian’s own markings.</p>
+            <a href="https://www.omspacerocket.com/infinityone">OmSpace · vehicle illustration ↗</a>
           </div>
           <div>
-            <h3>Staging and recovery</h3>
-            <p>
-              The first stage separates while the upper stage continues. The return sequence draws on
-              NASA’s public account of Falcon 9 booster recovery and its ocean-platform landing on
-              Crew-6. The replay clock is compressed. Ascent, staging, and recovery use a fictional route
-              with authored positions. The director camera uses scenic sets. Earth + vehicle places both
-              stages in their common geographic frame.
-            </p>
-            <a
-              href="https://www.nasa.gov/wp-content/uploads/2021/07/spacex_spacecraft_and_vehicle_guide.pdf"
-              >NASA spacecraft and vehicle guide ↗</a
-            ><a
-              href="https://www.nasa.gov/blogs/commercialcrew/2023/03/02/stage-1-successfully-lands-on-spacex-drone-ship/"
-              >NASA Crew-6 landing record ↗</a
-            >
+            <h3>How many engines?</h3>
+            <p>Three bell-shaped outlets are visible across the front of OmSpace’s first-stage
+              illustration. Meridian represents those visible outlets. The company describes a
+              bio-methane and liquid-oxygen engine, but the sources reviewed give no verified engine
+              total for either stage. The upper-stage bell in this exhibit is illustrative.</p>
+            <a href="?focus=vehicle&amp;mode=hangar&amp;detail=aft&amp;explode=0">Inspect the booster outlets in 3D ↗</a>
+            <a href="https://www.omspacerocket.com/rocket">OmSpace · first-stage and engine illustrations ↗</a>
+          </div>
+          <div>
+            <h3>Small-satellite mission</h3>
+            <p>Infinity One is in development for dedicated launches to low Earth orbit. Its
+              product page advertises up to 500 kg to LEO and a 48-hour turnaround goal. The company’s
+              About page gives 150 kg. Both figures are published targets. Meridian’s replay carries
+              a representative small satellite.</p>
+            <a href="https://www.omspacerocket.com/infinityone">OmSpace · product targets ↗</a>
+            <a href="https://www.omspacerocket.com/aboutus">OmSpace · company overview ↗</a>
+          </div>
+          <div>
+            <h3>Return to the pad</h3>
+            <p>OmSpace describes the first stage returning upright to a pad on deployable legs.
+              Meridian illustrates that proposed recovery. AROM’s documented March 2026 flight
+              used two parachutes. Its launch site and recovery record belong to that test vehicle.</p>
+            <a href="https://www.omspacerocket.com/rocket">OmSpace · first-stage recovery ↗</a>
+            <a href="https://www.omspacerocket.com/post/omspace-s-sounding-rocket-success-a-proof-point-on-the-road-to-infinity-one">OmSpace · AROM flight account ↗</a>
+            <a href="https://ediindia.org/edii-newsletter/edii-report-137/cradle-incubated-omspace-successfully-launches-first-sounding-rocket/">EDII · Bavaliyari launch account ↗</a>
           </div>
           <div>
             <h3>Earth imagery</h3>

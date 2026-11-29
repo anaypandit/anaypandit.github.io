@@ -33,32 +33,33 @@ export function fromWorld([x, y, z]) {
 export function location(lat, lon, h) {
   return { lat, lon, h, point: toWorld(lat, lon, h) };
 }
-// These exhibit keyframes locate the fictional mission. They do not solve powered flight.
-const start = [5, -53, 0],
-  split = [5.4, -52.6, 68000],
-  orbitStart = [11, -32, 365000];
+// The exhibit starts at a rounded regional point in inland Gujarat. The location and
+// route are fictional. The named OmSpace offices and AROM flight site are separate.
+const start = [22, 71, 0],
+  split = [22.4, 71.4, 68000],
+  orbitStart = [28, 92, 365000];
 const joined = [
   [0, ...start],
   [3, ...start],
-  [6, 5.002, -52.999, 900],
-  [11, 5.1, -52.92, 19000],
+  [6, 22.002, 71.001, 900],
+  [11, 22.1, 71.08, 19000],
   [17, ...split],
 ];
 const upperKeys = [
   [17, ...split],
-  [26, 6.7, -50.4, 143000],
-  [37, 8.8, -45.1, 255000],
-  [47, 10.4, -37.9, 337000],
+  [26, 23.7, 73.6, 143000],
+  [37, 25.8, 78.9, 255000],
+  [47, 27.4, 86.1, 337000],
   [54, ...orbitStart],
 ];
 const returnKeys = [
   [17, ...split],
-  [24, 5.6, -52.3, 78000],
-  [35, 5.85, -52.1, 34000],
-  [41, 5.98, -52.02, 2700],
-  [45, 6, -52, 42],
-  [47, 6, -52, 0],
-  [60, 6, -52, 0],
+  [24, 22.6, 71.7, 78000],
+  [35, 22.15, 71.1, 34000],
+  [41, 22.02, 71.02, 2700],
+  [45, start[0], start[1], 42],
+  [47, ...start],
+  [60, ...start],
 ];
 function interpolate(points, t) {
   let i = 1;

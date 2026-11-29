@@ -838,3 +838,72 @@ button:disabled {
     content: none;
   }
 }
+
+.program-region {
+  margin: 0 0 16px;
+}
+.region-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 3vw, 42px);
+  padding: 18px 20px;
+}
+.region-figure {
+  margin: 0;
+}
+.region-map {
+  position: relative;
+  aspect-ratio: 21 / 11;
+  background: #213731 url("assets/earth/gujarat.webp") center / 100% 100% no-repeat;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.region-pin {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #fff0d6;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 0 3px #101c1bc9;
+}
+.region-pin b {
+  position: absolute;
+  left: 10px;
+  bottom: -4px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #12241eee;
+  font: 600 clamp(11px, 1.1vw, 15px) Barlow, sans-serif;
+  color: #fff7e8;
+}
+.region-pin.ahmedabad { left: 56.76%; top: 21.08%; }
+.region-pin.sanand { left: 50.88%; top: 23.49%; }
+.region-pin.sanand b { left: auto; right: 10px; bottom: -12px; }
+.region-pin.dholera { left: 45.59%; top: 68.07%; }
+.region-pin.dholera b { left: auto; right: 10px; }
+.region-water {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 4px;
+  background: #14232cc9;
+  bottom: 5%;
+  font: italic clamp(10px, 1vw, 13px) Barlow, sans-serif;
+  color: #c3d6db;
+}
+.region-figure figcaption, .region-context p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.region-figure figcaption { margin-top: 7px; }
+.region-figure a { color: var(--mint); text-decoration: underline; text-underline-offset: 2px; }
+.region-context dl { margin: 0 0 13px; }
+.region-context dt { font-weight: 600; font-size: 16px; }
+.region-context dd { margin: 2px 0 10px; color: var(--muted); font-size: 14px; }
+@media (max-width: 720px) {
+  .region-layout { grid-template-columns: 1fr; padding: 14px; }
+}

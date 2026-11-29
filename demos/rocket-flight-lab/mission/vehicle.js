@@ -36,13 +36,24 @@ function batchRigidParts(parent, articulated = new Set()) {
   }
 }
 // All exterior geometry is in meters. These shapes are visual assets.
-export const dimensions = Object.freeze({ height: 21, boosterDiameter: 1.67, upperDiameter: 1.52 });
+const silhouetteWidth = 0.87;
+export const dimensions = Object.freeze({
+  height: 21,
+  boosterDiameter: 1.67 * silhouetteWidth,
+  upperDiameter: 1.67 * silhouetteWidth,
+});
+const shoulder = 3.5, capHeight = 3.9;
+const skirtBase = 1.10;
+// Visible bells in the reference elevation, used only as exterior silhouettes.
+const visibleBellOffsets = [-0.435, 0, 0.435];
 const paint = (color, metalness = 0.22, roughness = 0.52) =>
   new T.MeshStandardMaterial({ color, metalness, roughness });
 const white = paint(0xe1e0d8),
   silver = paint(0xa8adaf, 0.68, 0.3),
   dark = paint(0x34383b, 0.46, 0.5);
 const black = paint(0x24282c, 0.32, 0.65),
+  graphite = paint(0x373b3e, 0.43, 0.39),
+  gunmetal = paint(0x555a5c, 0.65, 0.4),
   copper = paint(0xb77751, 0.57, 0.38),
   orange = paint(0xde6c3c),
   lining = paint(0x847d69, 0.16, 0.82),
@@ -99,7 +110,7 @@ function rod(parent, a, b, r, material) {
 }
 function rivets(parent, r, rows) {
   const count = 24,
-    group = new T.InstancedMesh(new T.SphereGeometry(0.028, 6, 4), silver, count * rows.length),
+    group = new T.InstancedMesh(new T.SphereGeometry(0.020, 6, 4), gunmetal, count * rows.length),
     matrix = new T.Matrix4();
   rows.forEach((y, j) => {
     for (let i = 0; i < count; i++) {
@@ -145,7 +156,7 @@ function engine(parent, base, scale) {
   cyl(g, 0.78, 1.21, 0.16, 0.2, black);
   return g;
 }
-function makePlume(parent, y, width) {
+function makePlume(parent, y, width, offsets = [0]) {
   const group = new T.Group();
   parent.add(group);
   group.position.y = y;
@@ -198,7 +209,10 @@ function makePlume(parent, y, width) {
         gl_FragColor=vec4(color,opacity);
       }`,
   });
-  mesh(group, geo, material);
+  for (const x of offsets) {
+    const glow = mesh(group, geo, material, x);
+    if (offsets.length > 1) glow.scale.y = 1.8;
+  }
   return { group, material };
 }
 function landingLeg(parent, angle) {
@@ -208,7 +222,7 @@ function landingLeg(parent, angle) {
   const pivot = new T.Group();
   pivot.position.set(0, 3.17, 0.806);
   bearing.add(pivot);
-  box(pivot, 0.25, 0.22, 0.25, silver, 0, 0, 0);
+  box(pivot, 0.25, 0.22, 0.25, gunmetal, 0, 0, 0);
   // At full extension the level shoe meets the recovery deck, 3 cm below the model datum.
   const end = [0, 3.8223, 0.13];
   const foot = new T.Group();
@@ -224,14 +238,30 @@ function landingLeg(parent, angle) {
   for (const side of [-1, 1]) {
     const anchor = [side * 0.2, 0, 0.015],
       middle = [side * 0.1, 2.12, 0.07];
-    rod(pivot, anchor, middle, 0.083, dark);
-    rod(pivot, middle, end, 0.05, titanium);
-    rod(pivot, [side * 0.19, 0.36, 0.008], [side * 0.132, 1.69, 0.059], 0.094, black);
+    rod(pivot, anchor, middle, 0.077, graphite);
+    rod(pivot, middle, end, 0.046, gunmetal);
+    rod(pivot, [side * 0.19, 0.36, 0.008], [side * 0.132, 1.69, 0.059], 0.089, black);
   }
-  const panel = mesh(pivot, new T.CylinderGeometry(0.077, 0.218, 2.91, 4), black, 0, 1.6, 0.074);
-  panel.scale.z = 0.54;
-  box(pivot, 0.18, 0.11, 0.06, silver, 0, 0.31, 0.181);
-  return { pivot, foot };
+  const panel = mesh(pivot, new T.CylinderGeometry(0.058, 0.15, 2.91, 12), graphite, 0, 1.6, 0.074);
+  panel.scale.z = 0.67;
+  box(pivot, 0.14, 0.055, 0.04, gunmetal, 0, 0.31, 0.17);
+  // Pose a second dark blade so the deployed leg reads as an open triangle in silhouette.
+  const blade = mesh(bearing, new T.CylinderGeometry(0.055, 0.10, 1, 8), graphite);
+  const start = new T.Vector3(0, skirtBase + 0.16, 0.72), tip = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+  function pose(deployment) {
+    const spread = 1 - 0.24 * deployment;
+    bearing.scale.z = spread;
+    const offset = 0.8 * (1 - spread);
+    bearing.position.set(Math.sin(angle) * offset, 0, Math.cos(angle) * offset);
+    pivot.rotation.x = 0.03 + 2.47 * deployment;
+    foot.rotation.x = (1 - deployment) * 1.42 - pivot.rotation.x;
+    tip.set(0, 3.42, 0.11).applyQuaternion(pivot.quaternion).add(pivot.position);
+    blade.position.copy(start).lerp(tip, 0.5);
+    tip.sub(start);
+    blade.scale.y = tip.length();
+    blade.quaternion.setFromUnitVectors(up, tip.normalize());
+  }
+  return { pivot, foot, blade, pose };
 }
 function gridFin(parent, angle) {
   const bearing = new T.Group();
@@ -240,34 +270,23 @@ function gridFin(parent, angle) {
   const pivot = new T.Group();
   pivot.position.set(0, 11.98, 0.825);
   bearing.add(pivot);
-  const w = 0.6,
-    h = 0.73;
+  const w = 0.41,
+    h = 0.56;
   box(pivot, w, 0.045, 0.084, dark, 0, 0, 0);
   box(pivot, w, 0.045, 0.084, dark, 0, h, 0);
-  for (let i = 0; i <= 4; i++) box(pivot, 0.03, h, 0.08, silver, -w / 2 + (w * i) / 4, h / 2, 0);
-  for (let i = 1; i <= 3; i++) box(pivot, w, 0.027, 0.08, silver, 0, (i * h) / 4, 0);
+  for (let i = 0; i <= 4; i++) box(pivot, 0.03, h, 0.08, gunmetal, -w / 2 + (w * i) / 4, h / 2, 0);
+  for (let i = 1; i <= 3; i++) box(pivot, w, 0.027, 0.08, gunmetal, 0, (i * h) / 4, 0);
   return pivot;
 }
 function fairing(parent, sign, finish) {
   const hinge = new T.Group();
   parent.add(hinge);
-  hinge.position.y = 3.9;
+  hinge.position.y = shoulder;
   const shape = [
-    [0.77, 0],
-    [0.83, 0.11],
-    [0.95, 0.29],
-    [0.97, 0.41],
-    [0.97, 1.46],
-    [0.96, 1.69],
-    [0.922, 1.94],
-    [0.86, 2.17],
-    [0.78, 2.38],
-    [0.67, 2.6],
-    [0.54, 2.81],
-    [0.39, 3.01],
-    [0.23, 3.22],
-    [0.095, 3.39],
-    [0.004, 3.5],
+    [0.835, 0], [0.835, 0.12], [0.835, 0.54], [0.831, 1.05],
+    [0.821, 1.47], [0.804, 1.78], [0.774, 2.09], [0.731, 2.36],
+    [0.670, 2.63], [0.588, 2.9], [0.489, 3.16], [0.377, 3.41],
+    [0.258, 3.63], [0.146, 3.8], [0.082, 3.87], [0.037, 3.895], [0.004, capHeight],
   ];
   const start = sign > 0 ? 0 : Math.PI;
   const surface = new T.LatheGeometry(
@@ -278,17 +297,11 @@ function fairing(parent, sign, finish) {
   );
   const uv = surface.attributes.uv;
   for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, uv.getX(i) * 0.5 + (sign > 0 ? 0 : 0.5), surface.attributes.position.getY(i) / 3.5);
+    uv.setXY(i, uv.getX(i) * 0.5 + (sign > 0 ? 0 : 0.5), surface.attributes.position.getY(i) / capHeight);
   mesh(hinge, surface, finish);
   const inside = shape.map(([r, h]) => new T.Vector2(Math.max(0.002, r - 0.032), h));
   mesh(hinge, new T.LatheGeometry(inside.reverse(), 32, start, Math.PI), lining);
-  for (const [r, h] of [
-    [0.97, 0.48],
-    [0.97, 1.44],
-    [0.93, 1.88],
-    [0.78, 2.38],
-    [0.54, 2.81],
-  ]) {
+  for (const [r, h] of [shape[2], shape[4], shape[6], shape[8], shape[10]]) {
     const cross = [new T.Vector2(r - 0.052, h), new T.Vector2(r - 0.052, h + 0.038)];
     mesh(hinge, new T.LatheGeometry(cross.reverse(), 32, start, Math.PI), silver);
   }
@@ -300,16 +313,12 @@ function fairing(parent, sign, finish) {
         hinge,
         [sign * 0.006, y0, side * (r0 - 0.017)],
         [sign * 0.006, y1, side * (r1 - 0.017)],
-        0.018,
-        silver,
+        0.012,
+        gunmetal,
       );
     }
-    for (const [r, h] of [
-      [0.97, 0.72],
-      [0.97, 1.32],
-      [0.88, 2.1],
-    ]) {
-      box(hinge, 0.043, 0.105, 0.052, silver, sign * 0.026, h, side * (r - 0.029));
+    for (const [r, h] of [shape[3], shape[4], shape[7]]) {
+      box(hinge, 0.043, 0.105, 0.042, gunmetal, sign * 0.026, h, side * (r - 0.045));
     }
   }
   return hinge;
@@ -352,27 +361,36 @@ export function buildVehicle() {
   // The upper-stage origin is at its lower exterior joint when assembled.
   upper.position.y = 13.6;
   const finishes = vehicleFinishes();
-  engine(booster, 0.02, 1);
-  cyl(booster, 0.55, 1.53, 0.68, 0.835, dark);
+  const aft = new T.Group();
+  aft.rotation.y = 0.45;
+  aft.position.y = skirtBase - 0.55;
+  booster.add(aft);
+  const bellShape = [[0.216, 0.02], [0.22, 0.048], [0.16, 0.32], [0.128, 0.57], [0.13, 0.68]];
+  const bellFinish = paint(0x252728, 0.64, 0.37);
+  bellFinish.side = T.DoubleSide;
+  for (const x of visibleBellOffsets) {
+    const bell = new T.Group();
+    bell.position.x = x;
+    aft.add(bell);
+    mesh(bell, new T.LatheGeometry(bellShape.map(([r, y]) => new T.Vector2(r, y)), 32), bellFinish);
+    band(bell, 0.025, 0.22, gunmetal, 0.018);
+  }
+  cyl(booster, skirtBase, 1.53, 0.68, 0.835, dark);
   cyl(booster, 1.53, 11.88, 0.835, 0.835, finishes.booster);
-  cyl(booster, 11.88, 13.6, 0.835, 0.77, black, true);
+  cyl(booster, 11.88, 13.6, 0.835, 0.835, graphite, true);
   cyl(booster, 11.9, 11.95, 0.825, 0.825, silver);
-  const skirtRadius = (y) => 0.68 + ((y - 0.55) * (0.835 - 0.68)) / (1.53 - 0.55);
-  const interstageRadius = (y) => 0.835 - ((y - 11.88) * (0.835 - 0.77)) / (13.6 - 11.88);
-  for (const y of [0.58, 0.78, 1.07, 1.48, 1.6, 4.82, 8.44, 11.78, 11.96, 13.43, 13.56]) {
-    const radius = y < 1.53 ? skirtRadius(y) : y > 11.88 ? interstageRadius(y) : 0.835;
-    band(booster, y, radius + 0.008, y < 1.53 ? dark : silver, 0.028);
+  const skirtRadius = (y) => 0.68 + ((y - skirtBase) * (0.835 - 0.68)) / (1.53 - skirtBase);
+  for (const y of [skirtBase + 0.02, 1.32, 1.48, 1.6, 4.82, 8.44, 11.78, 11.96, 13.43, 13.56]) {
+    const radius = y < 1.53 ? skirtRadius(y) : 0.835;
+    band(booster, y, radius + 0.006, y < 1.53 ? dark : gunmetal, 0.022);
   }
-  for (let i = 0; i < 11; i++) {
-    const y = 12.12 + i * 0.105;
-    band(booster, y, interstageRadius(y) + 0.006, dark, 0.031);
-  }
+  for (const y of [12.03, 13.32]) band(booster, y, 0.841, dark, 0.022);
   rivets(booster, 0.837, [1.63, 4.86, 11.79]);
   for (const a of [1.59, 4.76]) {
     const rail = new T.Group();
     rail.rotation.y = a;
     booster.add(rail);
-    box(rail, 0.1, 9.8, 0.078, silver, 0, 6.82, 0.832);
+    box(rail, 0.075, 9.8, 0.052, graphite, 0, 6.82, 0.832);
     for (const y of [2.65, 4.86, 6.2, 8.44, 10.3]) box(rail, 0.16, 0.07, 0.11, dark, 0, y, 0.833);
   }
   const legs = [],
@@ -382,25 +400,22 @@ export function buildVehicle() {
     fins.push(gridFin(booster, (i * Math.PI) / 2));
   }
   engine(upper, -1.11, 0.92);
-  cyl(upper, -0.06, 3.9, 0.76, 0.76, finishes.upper);
-  band(upper, 0.01, 0.768, silver, 0.09);
-  band(upper, 0.2, 0.766, dark, 0.1);
-  band(upper, 2.8, 0.77, orange, 0.2);
-  band(upper, 3.85, 0.77, silver, 0.09);
-  rivets(upper, 0.76, [0.35, 3.62]);
+  cyl(upper, 0, shoulder, 0.835, 0.835, finishes.upper);
+  band(upper, 0.01, 0.841, gunmetal, 0.065);
+  band(upper, 0.2, 0.839, dark, 0.060);
+  band(upper, shoulder - 0.13, 0.84, graphite, 0.10);
+  band(upper, shoulder - 0.03, 0.841, gunmetal, 0.036);
+  rivets(upper, 0.835, [0.35, shoulder - 0.20]);
   const halves = [fairing(upper, -1, finishes.fairing), fairing(upper, 1, finishes.fairing)];
   addPayload(upper, finishes);
-  const lowerFlame = makePlume(booster, 0.02, 0.62),
+  const lowerFlame = makePlume(aft, 0.02, 0.25, visibleBellOffsets),
     upperFlame = makePlume(upper, -1.1, 0.54);
   function articulate({ leg = 0, fin = 0, cover = 0, boosterFire = 0, upperFire = 0, time = 0 }) {
-    for (const { pivot, foot } of legs) {
-      pivot.rotation.x = 0.03 + 2.47 * leg;
-      foot.rotation.x = (1 - leg) * 1.42 - pivot.rotation.x;
-    }
+    legs.forEach((assembly) => assembly.pose(leg));
     fins.forEach((p) => (p.rotation.x = 0.04 + 1.4 * fin));
     halves.forEach((p, i) => {
       const s = i ? 1 : -1;
-      p.position.set(s * cover * 6, 3.9 + cover * 0.45, -cover * 2);
+      p.position.set(s * cover * 6, shoulder + cover * 0.45, -cover * 2);
       p.rotation.z = -s * cover * 1.05;
       p.visible = cover < 0.999;
     });
@@ -414,11 +429,19 @@ export function buildVehicle() {
     }
   }
   const moving = new Set([booster, upper, ...fins, ...halves, lowerFlame.group, upperFlame.group]);
-  for (const { pivot, foot } of legs) {
+  for (const { pivot, foot, blade } of legs) {
     moving.add(pivot);
     moving.add(foot);
+    moving.add(blade);
   }
   batchRigidParts(root, moving);
+  // Keep the authored slender elevation independent of the globe camera's marker magnification.
+  for (const stage of [booster, upper]) {
+    const shell = new T.Group();
+    shell.add(...stage.children.slice());
+    shell.scale.set(silhouetteWidth, 1, silhouetteWidth);
+    stage.add(shell);
+  }
   articulate({});
   return { root, booster, upper, articulate };
 }
@@ -441,9 +464,9 @@ export function buildPlatform(isLanding) {
       support.rotation.y = Math.PI / 4 + i * Math.PI / 2;
       pad.add(support);
       box(support, 0.48, 0.12, 0.58, dark, 0, 0.03, 1.69);
-      box(support, 0.33, 0.54, 0.38, silver, 0, 0.32, 1.62);
-      box(support, 0.33, 0.14, 1.14, orange, 0, 0.45, 1.17);
-      box(support, 0.30, 0.05, 0.20, dark, 0, 0.525, 0.70);
+      box(support, 0.33, skirtBase - 0.01, 0.38, silver, 0, skirtBase / 2 + 0.04, 1.62);
+      box(support, 0.33, 0.14, 1.20, orange, 0, skirtBase - 0.10, 1.12);
+      box(support, 0.30, 0.05, 0.20, dark, 0, skirtBase - 0.025, 0.68 * silhouetteWidth);
     }
   }
   const color = isLanding ? 0xf1d49c : 0xbbc3c2;

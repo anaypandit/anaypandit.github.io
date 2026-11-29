@@ -35,15 +35,17 @@ test('circular coast conserves radius and accounts for Earth rotation over one i
   near(end.lat, origin.lat, 1e-9);
   near(end.lon - origin.lon, (-earthModel.omega * period * 180) / Math.PI, 1e-8);
   const state = missionPosition(54).upper;
-  near(state.lat, 11, 1e-9);
-  near(state.lon, -32, 1e-9);
+  near(state.lat, 28, 1e-9);
+  near(state.lon, 92, 1e-9);
   near(state.h, 365000, 1e-6);
 });
-test('stages share a position until the split, then recover and coast independently', () => {
+test('stages separate over the illustrated Gujarat range and the booster returns to the same pad', () => {
+  const pad = missionPosition(0).booster;
+  assert.deepEqual([pad.lat, pad.lon, pad.h], [22, 71, 0]);
   assert.deepEqual(missionPosition(12).upper, missionPosition(12).booster);
   assert.deepEqual(missionPosition(17).upper, missionPosition(17).booster);
   assert.ok(missionPosition(47).upper.h > 0);
-  assert.equal(missionPosition(47).booster.h, 0);
+  assert.deepEqual(missionPosition(47).booster, pad);
   assert.deepEqual(missionPosition(60).booster, missionPosition(47).booster);
 });
 test('recording import preserves source time, optional channels, and quoted labels', () => {
