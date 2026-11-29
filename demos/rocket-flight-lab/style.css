@@ -112,10 +112,11 @@ a,button,select,input,summary { -webkit-tap-highlight-color: transparent; }
 .region-pin { position: absolute; width: 7px; height: 7px; transform: translate(-50%,-50%); border-radius: 50%; background: #fffbf2; box-shadow: 0 0 0 3px #142226bb; }
 .region-pin b,.region-water { position: absolute; left: 11px; bottom: -6px; padding: 1px 5px; white-space: nowrap; border-radius: 2px; font-size: .75rem; background: #151e20df; color: white; }
 .titusville { left: 35.61%; top: 18.84%; }
-.meridian-pad { left: 63.10%; top: 54.19%; background: #ff865f; }
+.meridian-pad { background: #ff865f; }
+.site-views { display: flex; flex-wrap: wrap; column-gap: 1.4rem; }
 .cocoa-beach { left: 56.90%; top: 86.74%; }
 .titusville b,.cocoa-beach b { left: auto; right: 10px; }
-.region-water { left: 74%; bottom: 12%; color: #d7e7f0; }
+.region-water { left: auto; right: 4%; bottom: 12%; color: #d7e7f0; }
 .region-figure figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; padding-block: 7px; color: var(--muted); font-size: .75rem; }
 .region-figure figcaption a,.reference-grid a { text-underline-offset: 3px; }
 .deck-footer { position: relative; margin: 24px 0 18px; border-top: 1px solid var(--edge); }

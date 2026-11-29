@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boundsFor, formatTime, missionSeconds, replayFrame } from './mission/mission-clock.js';
+import { siteImagery, siteSurface } from './mission/site-surface.js';
+import { Texture } from './vendor/three.module.min.js';
 import {
   earthModel,
   toWorld,
@@ -64,6 +66,32 @@ test('WGS 84 axes, poles, and geodetic round trips', () => {
     near(got.lon, lon, 1e-8);
     near(got.h, h, 1e-6);
   }
+});
+test('the exhibit launches from historic LC-5 and its nearest imagery covers both pads', () => {
+  // Pad 5, distinct from the shared Complex 5/6 blockhouse and the center of the site.
+  const historicPad = toWorld(28.43944, -80.57333, 0);
+  assert.ok(Math.hypot(...launchSite.point.map((value, i) => value - historicPad[i])) < 3);
+  const close = siteImagery.at(-1);
+  for (const pad of [launchSite, landingSite]) {
+    const u = (pad.lon - close.west) / (close.east - close.west);
+    const v = (pad.lat - close.south) / (close.north - close.south);
+    assert.ok(Math.min(u, 1 - u, v, 1 - v) > 0.2, 'the pads must remain inside the opaque part of the close image');
+  }
+  const texture = new Texture();
+  const mesh = siteSurface(texture, close, launchSite, siteImagery.length - 1);
+  const { position, uv } = mesh.geometry.attributes;
+  // The north and east edges of the north-up photograph must meet the corresponding
+  // WGS 84 limits even though GPU coordinates are relative to the launch site.
+  for (const i of [0, mesh.geometry.parameters.widthSegments, position.count - 1]) {
+    const point = [position.getX(i), position.getY(i), position.getZ(i)]
+      .map((offset, axis) => offset + launchSite.point[axis]);
+    const fix = fromWorld(point);
+    near(fix.lat, close.south + (close.north - close.south) * uv.getY(i), 1e-7);
+    near(fix.lon, close.west + (close.east - close.west) * uv.getX(i), 1e-7);
+  }
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+  texture.dispose();
 });
 test('circular coast conserves radius and accounts for Earth rotation over one inertial orbit', () => {
   const origin = circularCoast(0),
@@ -130,7 +158,7 @@ test('the booster touches down on a separate hardstand, then stays at rest', () 
   assert.deepEqual(missionPosition(0).booster, launchSite);
   assert.deepEqual(missionPosition(47).booster, landingSite);
   assert.deepEqual(missionPosition(60).booster, landingSite);
-  assert.ok(landingSite.lon > launchSite.lon && landingSite.lat < launchSite.lat);
+  assert.ok(landingSite.lon > launchSite.lon && landingSite.lat > launchSite.lat);
   const spacing = Math.hypot(...launchSite.point.map((v, i) => v - landingSite.point[i]));
   near(spacing, 190, 1);
   const landed = missionPosition(47);

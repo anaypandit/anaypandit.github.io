@@ -1,10 +1,15 @@
 import { createGlobe, cameraLimits } from './globe.js';
 import { createVehicleCamera } from './vehicle-camera.js';
-import { missionPosition } from './world-state.js';
+import { missionPosition, launchSite } from './world-state.js';
+import { siteImagery } from './site-surface.js';
 import { missionSeconds, replayFrame, boundsFor, formatTime } from './mission-clock.js';
 import { freeFlightPosition, freeFlightChapters } from './free-flight.js';
 const $ = (id) => document.getElementById(id);
 const sections = [...document.querySelectorAll('.section-nav a')].map(link => [link, document.querySelector(link.hash)]);
+const locator = siteImagery.find(layer => layer.file === 'cape-canaveral');
+const padPin = document.querySelector('.meridian-pad');
+padPin.style.left = 100 * (launchSite.lon - locator.west) / (locator.east - locator.west) + '%';
+padPin.style.top = 100 * (locator.north - launchSite.lat) / (locator.north - locator.south) + '%';
 const illustratedChapters = [
   [
     0,
@@ -59,7 +64,7 @@ const illustratedChapters = [
     47,
     'Touchdown',
     'Booster touchdown',
-    'The booster comes to rest on its deployed feet. Its landing hardstand is about 190 m east-southeast of the launch stand.',
+    'The booster comes to rest on its deployed feet. Its landing hardstand is about 190 m northeast of the launch stand.',
     'phase-6',
   ],
   [
@@ -122,6 +127,8 @@ if (met !== null && met !== '' && Number.isFinite(+met)) setElapsed(+met);
 const cameras = {};
 const detailNames = ['stack', 'payload', 'joint', 'gear', 'aft'];
 const aftPose = [0, 0.03, 1.15];
+// View across the two aprons so the tower and landing pad remain distinct on phones.
+const padViewAngles = [0.74, 0.68];
 let detail = detailNames.includes(saved.detail) ? saved.detail : 'stack';
 if (detailNames.includes(params.get('detail'))) detail = params.get('detail');
 if (params.has('explode')) exploded = params.get('explode') === '1';
@@ -235,7 +242,7 @@ function draw() {
   $('paths').setAttribute('aria-pressed', String(showPaths));
   if (!$('flight').hidden && (!globe || lost.has('globe'))) {
     const poster = flightMode === 'physics' ? 'physics-phase-' + chapter : coast?.[2] ?? illustratedChapters[chapter][4];
-    $('globeCanvas').style.backgroundImage = 'url("assets/posters/' + poster + '.webp")';
+    $('globeCanvas').style.backgroundImage = 'url("assets/posters/' + poster + '.webp?v=lc5")';
   }
 }
 function updatePlay() {
@@ -373,7 +380,10 @@ function changeDistance(target, duration = 750) {
 }
 for (const button of distanceButtons) button.onclick = () => {
   const distance = Number(button.dataset.range);
-  if (distance === 400) worldMode = 'site';
+  if (distance === 400) {
+    worldMode = 'site';
+    if (globe) globe.orbit.restore([...padViewAngles, globe.orbit.state.distance]);
+  }
   else if (worldMode === 'site') worldMode = 'booster';
   $('worldMode').value = worldMode;
   persist();
@@ -600,7 +610,10 @@ async function initializeCamera(kind, create) {
     else if (kind === 'vehicle' && detail === 'aft') view.orbit.restore(aftPose);
     else if (kind === 'globe') {
       const meters = Number(params.get('range'));
-      if (Number.isFinite(meters) && meters > 0) view.orbit.setDistance(meters);
+      if (params.get('camera') === 'site') {
+        const distance = Number.isFinite(meters) && meters > 0 ? meters : 400;
+        view.orbit.restore([...padViewAngles, distance]);
+      } else if (Number.isFinite(meters) && meters > 0) view.orbit.setDistance(meters);
       else if (params.get('camera') === 'globe') view.orbit.setDistance(24000000);
       else if (resumeCamera && savedPose) view.orbit.restore(savedPose);
     }

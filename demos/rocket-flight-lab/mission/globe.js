@@ -11,6 +11,7 @@ const globeCenterRange = 17_500_000;
 const defaultPose = { yaw: -0.5, pitch: 0.29, distance: 55 };
 const V = (...args) => new T.Vector3(...args);
 const rad = Math.PI / 180, { a, f } = earthModel, b = a * (1 - f), e2 = f * (2 - f);
+const skyOrder = siteImagery.length + 1;
 
 function frameAt(p) {
   const lat = p.lat * rad, lon = p.lon * rad;
@@ -60,7 +61,7 @@ function atmosphereShell(daylight) {
       }`,
   });
   const shell = new T.Mesh(ellipsoid(65000), material);
-  shell.renderOrder = 5;
+  shell.renderOrder = skyOrder + 1;
   return shell;
 }
 
@@ -79,7 +80,7 @@ function geographicGrid() {
   const mesh = new T.LineSegments(geometry, new T.LineBasicMaterial({
     color: 0xc7e0e4, transparent: true, depthWrite: false, opacity: 0,
   }));
-  mesh.renderOrder = 5;
+  mesh.renderOrder = skyOrder + 1;
   return mesh;
 }
 
@@ -94,7 +95,7 @@ function trace(parent, samples, key, color) {
   const traveled = new T.Line(geometry.clone(), new T.LineBasicMaterial({ color, transparent: true, depthWrite: false }));
   // The air tracks sit in front of the transparent photographic overlays.
   // Depth testing still hides them behind the Earth and solid vehicle meshes.
-  whole.renderOrder = traveled.renderOrder = 6;
+  whole.renderOrder = traveled.renderOrder = skyOrder + 2;
   parent.add(whole, traveled);
   return (time, opacity) => {
     whole.material.opacity = opacity * 0.45;
@@ -151,7 +152,7 @@ export async function createGlobe(canvas, redraw) {
   const cloudLayer = new T.Mesh(cloudGeometry, new T.MeshBasicMaterial({
     color: 0xffffff, vertexColors: true, alphaMap: clouds, transparent: true, opacity: 0, depthWrite: false,
   }));
-  cloudLayer.renderOrder = 4;
+  cloudLayer.renderOrder = skyOrder;
   const atmosphere = atmosphereShell(daylight), graticule = geographicGrid();
   planet.add(earth, cloudLayer, atmosphere, graticule);
   scene.add(planet);

@@ -35,9 +35,6 @@ export function fromWorld([x, y, z]) {
 export function location(lat, lon, h) {
   return { lat, lon, h, point: toWorld(lat, lon, h) };
 }
-// The regional map marks the centre of the fictional exhibit. The two hardstands
-// are laid out in its local east/north frame, independently of real pad coordinates.
-const siteCentre = location(28.46, -80.55, 0);
 export function offsetFix(origin, east, north, height) {
   const sinLat = Math.sin(origin.lat * rad);
   const w = Math.sqrt(1 - e2 * sinLat * sinLat);
@@ -46,8 +43,10 @@ export function offsetFix(origin, east, north, height) {
   return location(origin.lat + north / (meridionalRadius * rad),
     origin.lon + east / (parallelRadius * rad), height);
 }
-export const launchSite = Object.freeze(offsetFix(siteCentre, -105, 42, 0));
-export const landingSite = Object.freeze(offsetFix(siteCentre, 73, -24, 0));
+// Public, arcsecond-rounded location of the retired Mercury-Redstone launch pad.
+export const launchSite = Object.freeze(location(28.43944, -80.57333, 0));
+// Meridian's recovery apron is part of the exhibit, northeast of the stand.
+export const landingSite = Object.freeze(offsetFix(launchSite, 140, 128, 0));
 const orbitStart = [29, -59.55, 365000];
 
 // Draw the exhibit ascent in the local east/up plane. The straight opening
