@@ -56,7 +56,9 @@ const black = paint(0x24282c, 0.32, 0.65),
   gunmetal = paint(0x555a5c, 0.65, 0.4),
   copper = paint(0xb77751, 0.57, 0.38),
   orange = paint(0xde6c3c),
-  lining = paint(0x847d69, 0.16, 0.82),
+  lining = paint(0x1b1d1f, 0.18, 0.65),
+  fairingRim = paint(0xbdb39f, 0.49, 0.42),
+  legFinish = new T.MeshStandardMaterial({ color: 0x303337, metalness: 0.38, roughness: 0.39, flatShading: true }),
   titanium = paint(0x909495, 0.56, 0.44),
   glass = paint(0x253c50, 0.56, 0.22);
 function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
@@ -235,18 +237,18 @@ function landingLeg(parent, angle) {
   for (const x of [-0.1, 0.1]) box(foot, 0.034, 0.034, 0.17, dark, x, 0.12, 0);
   const hinge = mesh(pivot, new T.CylinderGeometry(0.115, 0.115, 0.44, 12), titanium);
   hinge.rotation.z = Math.PI / 2;
-  for (const side of [-1, 1]) {
-    const anchor = [side * 0.2, 0, 0.015],
-      middle = [side * 0.1, 2.12, 0.07];
-    rod(pivot, anchor, middle, 0.077, graphite);
-    rod(pivot, middle, end, 0.046, gunmetal);
-    rod(pivot, [side * 0.19, 0.36, 0.008], [side * 0.132, 1.69, 0.059], 0.089, black);
-  }
-  const panel = mesh(pivot, new T.CylinderGeometry(0.058, 0.15, 2.91, 12), graphite, 0, 1.6, 0.074);
-  panel.scale.z = 0.67;
-  box(pivot, 0.14, 0.055, 0.04, gunmetal, 0, 0.31, 0.17);
-  // Pose a second dark blade so the deployed leg reads as an open triangle in silhouette.
-  const blade = mesh(bearing, new T.CylinderGeometry(0.055, 0.10, 1, 8), graphite);
+  // The exhibition model shows a slender upper stay above a heavier, tapered lower blade.
+  rod(pivot, [0, 0, 0.015], end, 0.052, graphite);
+  rod(pivot, [0, 0.06, 0.017], [0, 0.72, 0.037], 0.067, black);
+  const bladeProfile = [
+    [0.065, -0.5], [0.135, -0.46], [0.185, -0.28],
+    [0.163, 0.04], [0.109, 0.29], [0.049, 0.5],
+  ];
+  const bladeGeometry = new T.LatheGeometry(
+    bladeProfile.map(([radius, along]) => new T.Vector2(radius, along)), 8, Math.PI / 8,
+  );
+  bladeGeometry.scale(1, 1, 0.78);
+  const blade = mesh(bearing, bladeGeometry, legFinish);
   const start = new T.Vector3(0, skirtBase + 0.16, 0.72), tip = new T.Vector3(), up = new T.Vector3(0, 1, 0);
   function pose(deployment) {
     const spread = 1 - 0.24 * deployment;
@@ -255,7 +257,7 @@ function landingLeg(parent, angle) {
     bearing.position.set(Math.sin(angle) * offset, 0, Math.cos(angle) * offset);
     pivot.rotation.x = 0.03 + 2.47 * deployment;
     foot.rotation.x = (1 - deployment) * 1.42 - pivot.rotation.x;
-    tip.set(0, 3.42, 0.11).applyQuaternion(pivot.quaternion).add(pivot.position);
+    tip.copy(foot.position).applyQuaternion(pivot.quaternion).add(pivot.position);
     blade.position.copy(start).lerp(tip, 0.5);
     tip.sub(start);
     blade.scale.y = tip.length();
@@ -300,23 +302,27 @@ function fairing(parent, sign, finish) {
     uv.setXY(i, uv.getX(i) * 0.5 + (sign > 0 ? 0 : 0.5), surface.attributes.position.getY(i) / capHeight);
   mesh(hinge, surface, finish);
   const inside = shape.map(([r, h]) => new T.Vector2(Math.max(0.002, r - 0.032), h));
-  mesh(hinge, new T.LatheGeometry(inside.reverse(), 32, start, Math.PI), lining);
+  mesh(hinge, new T.LatheGeometry(inside.slice().reverse(), 36, start, Math.PI), lining);
   for (const [r, h] of [shape[2], shape[4], shape[6], shape[8], shape[10]]) {
     const cross = [new T.Vector2(r - 0.052, h), new T.Vector2(r - 0.052, h + 0.038)];
-    mesh(hinge, new T.LatheGeometry(cross.reverse(), 32, start, Math.PI), silver);
+    mesh(hinge, new T.LatheGeometry(cross.reverse(), 36, start, Math.PI), graphite);
   }
   for (const side of [-1, 1]) {
-    for (let i = 1; i < shape.length - 1; i++) {
-      const [r0, y0] = shape[i - 1],
-        [r1, y1] = shape[i];
-      rod(
-        hinge,
-        [sign * 0.006, y0, side * (r0 - 0.017)],
-        [sign * 0.006, y1, side * (r1 - 0.017)],
-        0.012,
-        gunmetal,
-      );
+    // The pale trim follows the cut face, so it only comes into view as the halves part.
+    const vertices = [], indices = [];
+    for (let i = 0; i < shape.length; i++) {
+      const [outer, h] = shape[i], inner = inside[i].x;
+      vertices.push(0, h, side * outer, 0, h, side * inner);
+      if (!i) continue;
+      const a = (i - 1) * 2;
+      if (side === sign) indices.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
+      else indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
     }
+    const rim = new T.BufferGeometry();
+    rim.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    rim.setIndex(indices);
+    rim.computeVertexNormals();
+    mesh(hinge, rim, fairingRim);
     for (const [r, h] of [shape[3], shape[4], shape[7]]) {
       box(hinge, 0.043, 0.105, 0.042, gunmetal, sign * 0.026, h, side * (r - 0.045));
     }
@@ -403,8 +409,8 @@ export function buildVehicle() {
   cyl(upper, 0, shoulder, 0.835, 0.835, finishes.upper);
   band(upper, 0.01, 0.841, gunmetal, 0.065);
   band(upper, 0.2, 0.839, dark, 0.060);
-  band(upper, shoulder - 0.13, 0.84, graphite, 0.10);
-  band(upper, shoulder - 0.03, 0.841, gunmetal, 0.036);
+  band(upper, shoulder - 0.056, 0.838, graphite, 0.038);
+  band(upper, shoulder - 0.018, 0.839, gunmetal, 0.018);
   rivets(upper, 0.835, [0.35, shoulder - 0.20]);
   const halves = [fairing(upper, -1, finishes.fairing), fairing(upper, 1, finishes.fairing)];
   addPayload(upper, finishes);

@@ -35,30 +35,6 @@ function verticalMark(g, label, x, top, step, size) {
   g.restore();
 }
 
-function tricolour(g, x, y) {
-  const width = 106, height = 69, stripe = height / 3;
-  for (const [i, color] of ['#ec984b', '#e9e9e4', '#298754'].entries()) {
-    g.fillStyle = color;
-    g.fillRect(x - width / 2, y + i * stripe, width, stripe);
-  }
-  g.save();
-  g.translate(x, y + height / 2);
-  g.strokeStyle = '#202a60';
-  g.lineWidth = 1.3;
-  g.beginPath();
-  g.arc(0, 0, 9, 0, Math.PI * 2);
-  g.stroke();
-  g.beginPath();
-  for (let i = 0; i < 24; i++) {
-    const angle = i * Math.PI / 12;
-    g.moveTo(0, 0);
-    g.lineTo(Math.cos(angle) * 9, Math.sin(angle) * 9);
-  }
-  g.lineWidth = 0.65;
-  g.stroke();
-  g.restore();
-}
-
 // Broad vertical light sources give dark curved lacquer a legible, camera-dependent reflection.
 function lacquerReflections() {
   const g = canvas(256, 128);
@@ -94,10 +70,10 @@ function paintSurface(part, reflections) {
       const i = (y * width + x) * 4;
       let value = 38 + 3 * (rand() - 0.5);
       if (woven) {
-        const warp = (Math.floor(x / 7) + Math.floor(y / 7)) % 4 < 2;
-        const thread = (warp ? x : y) % 7;
-        value = 29 + (warp ? 25 : 0) + 12 * Math.sin(Math.PI * thread / 7)
-          + (thread % 2) * 3 + rand() * 2;
+        const warp = (Math.floor(x / 4) + Math.floor(y / 4)) % 4 < 2;
+        const thread = (warp ? x : y) % 4;
+        value = 29 + (warp ? 9 : 0) + 5 * Math.sin(Math.PI * thread / 4)
+          + (thread % 2) * 2 + rand() * 2;
       }
       pixels.data[i] = value;
       pixels.data[i + 1] = value + 2;
@@ -118,13 +94,11 @@ function paintSurface(part, reflections) {
     g.fillRect(0, y + 2, width, 1);
   }
   if (!woven) {
-    // The hull carries Meridian lettering. The Indian tricolour references the design's origin.
     for (const x of [65, 449]) {
       if (part === 'booster') {
         verticalMark(g, 'MERIDIAN', x, 124, 83, 73);
         stencil(g, 'RFL  /  02', x - 30, 1240, 11, '#929a9c');
       } else {
-        tricolour(g, x, 68);
         verticalMark(g, 'RFL', x, 292, 88, 70);
         stencil(g, '02', x - 10, 566, 17);
       }
