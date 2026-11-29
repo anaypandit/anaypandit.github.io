@@ -1,42 +1,43 @@
 import { createGlobe, cameraLimits } from './globe.js';
 import { createVehicleCamera } from './vehicle-camera.js';
+import { flightSeconds } from './world-state.js';
 const $ = (id) => document.getElementById(id);
 const chapters = [
   [
     0,
     'On pad',
     'Launch ready',
-    'Meridian stands at a fictional pad on Cape Canaveral, Florida. A small satellite sits beneath the rounded carbon-fiber fairing.',
+    'Meridian stands on the rectangular launch apron. The circular landing pad lies across the access lane.',
   ],
   [
     3,
     'Liftoff',
     'Powered ascent',
-    'The assembled vehicle clears the tower and heads east over the Atlantic. The tower and landing pad recede below.',
+    'The stack accelerates from rest and heads east. Watch the tower drop away as the flight clock speeds up.',
   ],
   [
     17,
     'Separation',
     'Stage separation',
-    'The booster and upper stage part. Watch the exposed upper-stage engine as the two vehicles drift apart.',
+    'Both stages carry their ascent velocity through release. A small separation impulse opens a gap while gravity acts on both.',
   ],
   [
-    25,
-    'Fairing release',
-    'Payload fairing release',
-    'The fairing opens in two halves and reveals the payload. The upper stage continues while the booster begins its return.',
+    20,
+    'Turnaround',
+    'Booster turnaround',
+    'The booster rotates about its middle while its centre continues along the coast arc. The upper stage drifts clear and then continues downrange.',
   ],
   [
     35,
     'Return',
     'Booster approach',
-    'The booster returns from offshore and unfolds its legs as it approaches Cape Canaveral. The upper stage continues east with the satellite.',
+    'The booster descends over the coast. Its illustrated powered return brings it upright above the circular landing pad.',
   ],
   [
     47,
     'Touchdown',
     'Booster touchdown',
-    'The booster touches down upright on its deployed feet on the landing pad about 130 m southwest of the launch tower.',
+    'The booster comes to rest on its deployed feet. Its landing hardstand is about 190 m east-southeast of the launch stand.',
   ],
   [
     54,
@@ -117,6 +118,7 @@ function draw() {
       if (anchor) {
         label.style.left = (anchor.x * 100) + '%';
         label.style.top = (anchor.y * 100) + '%';
+        label.style.setProperty('--label-shift', anchor.shiftX + 'px');
       }
     }
     const p = earth.position, precision = p.h < 5000 ? 5 : 2;
@@ -136,6 +138,8 @@ function draw() {
   }
   $('worldCameraTag').textContent = worldMode === 'site' ? 'CAPE CANAVERAL / SITE' : time < 17 ? 'MERIDIAN / STACK' : worldMode === 'booster' ? 'MERIDIAN / BOOSTER' : 'MERIDIAN / UPPER STAGE';
   if (expanded === $('vehiclePanel') && canDraw('vehicle')) vehicle?.render(time, 'hangar', exploded, detail);
+  const elapsed = Math.floor(flightSeconds(time));
+  $('flightElapsed').textContent = String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0');
   $('missionTime').value = time;
   $('missionTime').style.setProperty('--played', (time / 60) * 100 + '%');
   $('missionClock').textContent = replayClock(time);
@@ -159,7 +163,9 @@ function draw() {
       ? 'On pad'
       : time < 17
         ? 'Attached'
-        : time < 35
+        : time < 20
+          ? 'Coasting'
+          : time < 26 ? 'Turning' : time < 35
           ? 'Returning'
           : time < 47
             ? 'Approach'
@@ -481,3 +487,4 @@ async function initializeCamera(kind, create) {
 }
 await initializeCamera('globe', createGlobe);
 draw();
+if (params.get('play') === '1' && !document.hidden && expanded !== $('vehiclePanel') && time < 60) toggle();

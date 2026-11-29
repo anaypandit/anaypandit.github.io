@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { clamp, ease, makeRenderer, drawScene, size, orbitInput, surfaceLighting } from './scene.js';
 import { earthModel, missionPosition, launchSite, landingSite, fromWorld } from './world-state.js';
 import { buildVehicle, buildPlatform } from './vehicle.js';
+import { buildAccessLane, towerFoot } from './site-layout.js';
 import { siteImagery, siteSurface } from './site-surface.js';
 
 export const cameraLimits = Object.freeze({ min: 8, max: 38_000_000 });
@@ -121,6 +122,8 @@ export async function createGlobe(canvas, redraw) {
   landing.quaternion.copy(frameAt(landingSite));
   // The Cape group is centered at launchSite, with axes parallel to the Earth-fixed frame.
   const padOffset = V(...landingSite.point).sub(V(...launchSite.point));
+  const lane = buildAccessLane(padOffset.clone().applyQuaternion(launch.quaternion.clone().invert()));
+  launch.add(lane);
   landing.position.copy(padOffset);
   cape.add(launch, landing);
   scene.add(cape);
@@ -129,6 +132,10 @@ export async function createGlobe(canvas, redraw) {
   const sun = new T.DirectionalLight(0xfff0d7, 2.4);
   sun.position.set(2, 1.6, 2.7);
   scene.add(sun);
+  // Soft reflected daylight makes the dark shell legible against the Atlantic.
+  const reflectedLight = new T.DirectionalLight(0xd9eaff, 1.8);
+  reflectedLight.position.set(-1.3, 0.35, 0.7).applyQuaternion(frameAt(launchSite));
+  scene.add(reflectedLight);
   const vehicle = buildVehicle();
   scene.add(vehicle.root);
   const paths = new T.Group();
@@ -145,24 +152,37 @@ export async function createGlobe(canvas, redraw) {
     const state = missionPosition(time), { distance, yaw, pitch } = orbit.state;
     const boosterPos = V(...state.booster.point), upperPos = V(...state.upper.point);
     const booster = vehicle.booster, upper = vehicle.upper;
-    const tilt = -.68 * ease(time, 3, 17);
-    booster.quaternion.copy(frameAt(state.booster));
-    booster.rotateZ(state.attached ? tilt : tilt * (1 - ease(time, 17, 25)) + 1.75 * Math.sin(Math.PI * ease(time, 17, 28)));
+    const boosterFrame = frameAt(state.booster);
+    const boosterMidpoint = 6.8;
+    booster.quaternion.copy(boosterFrame);
+    booster.rotateZ(state.boosterAngle);
+    if (!state.attached && state.booster.h > 0) {
+      // The exterior mesh starts at the tail. Once free, rotate about its
+      // midpoint while leaving the simulated stage translation independent.
+      const axialCenter = V(0, boosterMidpoint, 0);
+      const centerShift = axialCenter.clone().applyQuaternion(boosterFrame)
+        .sub(axialCenter.applyQuaternion(booster.quaternion));
+      boosterPos.addScaledVector(centerShift, ease(time, 17, 19));
+    }
     upper.quaternion.copy(frameAt(state.upper));
-    upper.rotateZ(tilt - .86 * ease(time, 17, 54));
-    const joint = state.attached ? 1 : 1 - ease(time, 17, 18);
-    upperPos.add(V(0, 13.6 * joint, 0).applyQuaternion(upper.quaternion));
+    upper.rotateZ(state.upperAngle);
+    upperPos.add(V(0, state.jointOffset, 0).applyQuaternion(upper.quaternion));
     vehicle.articulate({
-      leg: ease(time, 40, 45.8), fin: ease(time, 19, 23), cover: ease(time, 24, 29),
-      boosterFire: time >= 3 && time < 16.4 ? 1 : time > 40 && time < 47 ? .42 : 0,
-      upperFire: time >= 18 && time < 54 ? .7 : 0, time,
+      leg: state.legs, fin: state.fins, cover: state.fairing,
+      boosterFire: state.boosterLight, upperFire: state.upperLight, time,
     });
 
-    const onBooster = state.attached || focus === 'booster';
+    const onBooster = focus === 'booster';
     const track = focus === 'site' ? midpointFix : onBooster ? state.booster : state.upper;
     const localFrame = frameAt(track);
+    // Start both follow views at the same point on the stack. Ease the framing
+    // toward the selected stage's center during the first moments of release.
+    const releaseFraming = ease(time, 17, 20);
+    const stackCenter = onBooster ? 10.5 : 10.5 - state.jointOffset;
+    const stageCenter = onBooster ? boosterMidpoint : 2.6;
+    const aimHeight = T.MathUtils.lerp(stackCenter, stageCenter, releaseFraming);
     const center = focus === 'site' ? siteMid.clone() : (onBooster ? boosterPos : upperPos).clone().add(
-      V(0, state.attached ? 10.5 : onBooster ? 6.8 : 2.6, 0).applyQuaternion(onBooster ? booster.quaternion : upper.quaternion),
+      V(0, aimHeight, 0).applyQuaternion(onBooster ? booster.quaternion : upper.quaternion),
     );
     // With increasing distance the viewing angle rises continuously above the local horizon.
     // Only beyond Earth's radius does the look-at point move toward the planetary centre.
@@ -202,7 +222,7 @@ export async function createGlobe(canvas, redraw) {
     camera.fov = 2 * Math.atan(Math.tan(19 * rad) * Math.max(1, 1 / aspect)) / rad;
     camera.updateProjectionMatrix();
     const cameraHeight = fromWorld(eye.toArray()).h;
-    const dark = ease(cameraHeight, 3000, 90000);
+    const dark = 1 - Math.exp(-Math.max(0, cameraHeight) / 24000);
     renderer.setClearColor(background.copy(sky).lerp(space, dark), 1);
     scene.fog.color.copy(background);
     scene.fog.density = .00008 * (1 - ease(cameraHeight, 700, 16000)) / (1 + Math.max(cameraHeight, 0) / 1700);
@@ -228,12 +248,28 @@ export async function createGlobe(canvas, redraw) {
       if (Math.abs(mark.x) >= 1 || Math.abs(mark.y) >= 1 || mark.z < -1 || mark.z > 1 || !visibleFrom(eye, point)) return null;
       return { x: (mark.x + 1) / 2, y: (1 - mark.y) / 2 };
     };
-    const siteAnchors = focus === 'site' && distance >= 140 && distance <= 1200 ? {
-      launch: projectAnchor(V(-3.1, 15.2, -1.95).applyQuaternion(launch.quaternion).add(V(...launchSite.point))),
+    const showSiteLabels = distance <= 1200 && ((focus === 'site' && distance >= 140) ||
+      (onBooster && state.legs > 0 && state.booster.h < 800));
+    const siteAnchors = showSiteLabels ? {
+      launch: projectAnchor(V(towerFoot.x, 15.2, towerFoot.z).applyQuaternion(launch.quaternion).add(V(...launchSite.point))),
       landing: projectAnchor(V(...landingSite.point)),
     } : null;
+    if (siteAnchors) {
+      // Move a bubble inward near an edge while leaving its leader on the 3D anchor.
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      for (const key of ['launch', 'landing']) {
+        const anchor = siteAnchors[key];
+        if (!anchor) continue;
+        const x = anchor.x * width, y = anchor.y * height + (key === 'launch' ? -18 : 19);
+        anchor.shiftX = clamp(x, 46, width - 46) - x;
+        if (y < 12 || y > height - 12) siteAnchors[key] = null;
+      }
+      const { launch, landing } = siteAnchors;
+      if (launch && landing && Math.abs((launch.x - landing.x) * width + launch.shiftX - landing.shiftX) < 90 &&
+          Math.abs((launch.y - landing.y) * height - 37) < 24) siteAnchors.launch = null;
+    }
     return {
-      position: track, source: time >= 54 && focus !== 'booster' && focus !== 'site' ? 'Two-body coast' : 'Authored position',
+      position: track, source: focus === 'site' ? 'Launch and landing site' : onBooster ? state.boosterPhase : state.upperPhase,
       distance, magnification: 1,
       anchor: focus !== 'site' && distance > 800 ? projectAnchor(center) : null, siteAnchors,
     };

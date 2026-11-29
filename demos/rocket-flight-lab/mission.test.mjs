@@ -6,6 +6,7 @@ import {
   fromWorld,
   circularCoast,
   missionPosition,
+  flightSeconds,
   launchSite,
   landingSite,
 } from './mission/world-state.js';
@@ -39,19 +40,55 @@ test('circular coast conserves radius and accounts for Earth rotation over one i
   near(state.lon, -59.55, 1e-9);
   near(state.h, 365000, 1e-6);
 });
-test('stages fly east over the Atlantic and the booster lands beside the launch tower', () => {
-  const pad = missionPosition(0).booster;
-  assert.deepEqual([pad.lat, pad.lon, pad.h], [28.46, -80.55, 0]);
-  assert.deepEqual(missionPosition(12).upper, missionPosition(12).booster);
-  assert.deepEqual(missionPosition(17).upper, missionPosition(17).booster);
-  for (const t of [11, 17, 26, 37, 47, 54, 60])
-    assert.ok(missionPosition(t).upper.lon > missionPosition(t - 1).upper.lon);
-  assert.ok(missionPosition(24).booster.lon > missionPosition(17).booster.lon);
-  assert.ok(missionPosition(41).booster.lon < missionPosition(35).booster.lon);
-  assert.ok(missionPosition(47).upper.h > 0);
-  assert.deepEqual(pad, launchSite);
+test('separation carries ascent velocity into free flight with a small opening gap', () => {
+  const split = missionPosition(17);
+  assert.deepEqual(split.upper, split.booster);
+  assert.deepEqual(missionPosition(16.99).upper, missionPosition(16.99).booster);
+  const gap = t => {
+    const { upper, booster } = missionPosition(t);
+    return Math.hypot(...upper.point.map((v, i) => v - booster.point[i]));
+  };
+  assert.ok(gap(17 + 1 / 60) < 0.05);
+  assert.ok(gap(18) > 1 && gap(18) < 3);
+  for (const stage of ['upper', 'booster']) {
+    const dt = 0.01;
+    const height = t => missionPosition(t)[stage].h;
+    const before = (height(17) - height(17 - dt)) / dt;
+    const after = (height(17 + dt) - height(17)) / dt;
+    assert.ok(Math.abs(after - before) < 2, stage + ' release velocity');
+    const mid = 19.5;
+    near((height(mid - dt) - 2 * height(mid) + height(mid + dt)) / dt ** 2, -9.80665, 1e-5);
+  }
+  near(flightSeconds(20) - flightSeconds(17), 3, 1e-12);
+  near(missionPosition(26).boosterAngle - split.boosterAngle, Math.PI, 1e-12);
+});
+
+test('the booster touches down on a separate hardstand, then stays at rest', () => {
+  assert.deepEqual(missionPosition(0).booster, launchSite);
   assert.deepEqual(missionPosition(47).booster, landingSite);
-  const separation = Math.hypot(...pad.point.map((v, i) => v - landingSite.point[i]));
-  near(separation, 132, 1);
-  assert.deepEqual(missionPosition(60).booster, missionPosition(47).booster);
+  assert.deepEqual(missionPosition(60).booster, landingSite);
+  assert.ok(landingSite.lon > launchSite.lon && landingSite.lat < launchSite.lat);
+  const spacing = Math.hypot(...launchSite.point.map((v, i) => v - landingSite.point[i]));
+  near(spacing, 190, 1);
+  const landed = missionPosition(47);
+  assert.equal(landed.legs, 1);
+  assert.equal(landed.boosterLight, 0);
+  assert.equal(landed.boosterAngle, 0);
+  assert.ok(missionPosition(46.9).booster.h < 0.001);
+  assert.ok(landed.upper.h > 0);
+});
+
+test('time-compressed playback is repeatable on seek and stays above ground', () => {
+  const times = Array.from({ length: 1201 }, (_, i) => i / 20);
+  const forward = times.map(t => missionPosition(t));
+  for (let i = times.length - 1; i >= 0; i--) {
+    const frame = missionPosition(times[i]);
+    assert.deepEqual(frame, forward[i]);
+    assert.ok(frame.upper.h >= 0 && frame.booster.h >= 0);
+    if (i > 0) assert.ok(frame.seconds >= forward[i - 1].seconds);
+  }
+  const approach = missionPosition(46).booster;
+  near(approach.lat, landingSite.lat, 1e-9);
+  near(approach.lon, landingSite.lon, 1e-9);
+  near(flightSeconds(60) - flightSeconds(54), 72, 1e-9);
 });

@@ -898,7 +898,7 @@ button:disabled {
   position: absolute;
   z-index: 1;
   pointer-events: none;
-  transform: translate(-50%, calc(-100% - 7px));
+  transform: translate(calc(-50% + var(--label-shift, 0px)), calc(-100% - 7px));
   color: #fff;
   background: #101c22df;
   border: 1px solid #829389;
@@ -910,9 +910,9 @@ button:disabled {
 .site-label::after {
   content: '';
   position: absolute;
-  left: 50%; top: 100%;
+  left: calc(50% - var(--label-shift, 0px)); top: 100%;
   height: 7px; border-left: 1px solid #b2c4ba;
 }
 .launch-label { border-color: #b3826f; }
-.landing-label { transform: translate(-50%, 8px); }
+.landing-label { transform: translate(calc(-50% + var(--label-shift, 0px)), 8px); }
 .landing-label::after { top: auto; bottom: 100%; }

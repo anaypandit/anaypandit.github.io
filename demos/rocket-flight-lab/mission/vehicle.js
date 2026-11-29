@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { vehicleFinishes } from './vehicle-materials.js';
+import { buildHardstand, towerFoot } from './site-layout.js';
 
 // Batch rigid surfaces by material. Hinges and independently articulated groups stay movable.
 function batchRigidParts(parent, articulated = new Set()) {
@@ -452,53 +453,41 @@ export function buildVehicle() {
   return { root, booster, upper, articulate };
 }
 export function buildPlatform(isLanding) {
-  const pad = new T.Group(),
-    surface = paint(isLanding ? 0x4b5354 : 0x747673, 0.22, 0.82);
+  const pad = buildHardstand(isLanding);
+  if (isLanding) return pad;
+  const surface = paint(0x777772, 0.13, 0.85);
   const wellHalf = 0.92;
-  if (isLanding) {
-    box(pad, 25, 1.1, 18, surface, 0, -0.58, 0);
-  } else {
-    // The pad surrounds an open recess, leaving daylight below the bell.
-    const slab = 5.5 - wellHalf, center = wellHalf + slab / 2;
-    for (const side of [-1, 1]) {
-      box(pad, slab, 1.1, 11, surface, side * center, -0.58, 0);
-      box(pad, wellHalf * 2, 1.1, slab, surface, 0, -0.58, side * center);
-    }
-    box(pad, wellHalf * 2, 0.12, wellHalf * 2, dark, 0, -1.05, 0);
-    for (let i = 0; i < 4; i++) {
-      const support = new T.Group();
-      support.rotation.y = Math.PI / 4 + i * Math.PI / 2;
-      pad.add(support);
-      box(support, 0.48, 0.12, 0.58, dark, 0, 0.03, 1.69);
-      box(support, 0.33, skirtBase - 0.01, 0.38, silver, 0, skirtBase / 2 + 0.04, 1.62);
-      box(support, 0.33, 0.14, 1.20, orange, 0, skirtBase - 0.10, 1.12);
-      box(support, 0.30, 0.05, 0.20, dark, 0, skirtBase - 0.025, 0.68 * silhouetteWidth);
-    }
+  // The pad surrounds an open recess, leaving daylight below the bell.
+  const slab = 5.5 - wellHalf, center = wellHalf + slab / 2;
+  for (const side of [-1, 1]) {
+    box(pad, slab, 1.1, 11, surface, side * center, -0.58, 0);
+    box(pad, wellHalf * 2, 1.1, slab, surface, 0, -0.58, side * center);
   }
-  const color = isLanding ? 0xf1d49c : 0xbbc3c2;
+  box(pad, wellHalf * 2, 0.12, wellHalf * 2, dark, 0, -1.05, 0);
+  for (let i = 0; i < 4; i++) {
+    const support = new T.Group();
+    support.rotation.y = Math.PI / 4 + i * Math.PI / 2;
+    pad.add(support);
+    box(support, 0.48, 0.12, 0.58, dark, 0, 0.03, 1.69);
+    box(support, 0.33, skirtBase - 0.01, 0.38, silver, 0, skirtBase / 2 + 0.04, 1.62);
+    box(support, 0.33, 0.14, 1.20, orange, 0, skirtBase - 0.10, 1.12);
+    box(support, 0.30, 0.05, 0.20, dark, 0, skirtBase - 0.025, 0.68 * silhouetteWidth);
+  }
   const ring = mesh(
     pad,
-    new T.RingGeometry(isLanding ? 5 : 3, isLanding ? 5.13 : 3.1, 80),
-    new T.MeshBasicMaterial({ color, side: T.DoubleSide }),
+    new T.RingGeometry(3, 3.1, 80),
+    new T.MeshBasicMaterial({ color: 0xbbc3c2, side: T.DoubleSide }),
     0,
     -0.014,
     0,
   );
   ring.rotation.x = -Math.PI / 2;
-  for (const s of [-1, 1]) {
-    box(pad, 0.11, 0.025, isLanding ? 16 : 8, orange, s * (isLanding ? 11.2 : 4.65), -0.008, 0);
-    if (isLanding) {
-      box(pad, 2, 0.75, 2.7, white, s * 10, 0.35, -6);
-      box(pad, 1.6, 0.25, 2.1, dark, s * 10, 0.85, -6);
-    }
-  }
-  // The launch apron and recovery deck carry visible seams, edge lights, access stairs, and railings.
-  const deckY = -0.015,
-    halfW = isLanding ? 12.5 : 5.5,
-    halfD = isLanding ? 9 : 5.5;
-  const lineMat = paint(isLanding ? 0x636a6a : 0x585d5a, 0.12, 0.9);
+  for (const s of [-1, 1])
+    box(pad, 0.11, 0.025, 8, orange, s * 4.65, -0.008, 0);
+  const deckY = -0.015, halfW = 5.5, halfD = 5.5;
+  const lineMat = paint(0x585d5a, 0.12, 0.9);
   for (let i = -2; i <= 2; i++) {
-    if (!isLanding && i === 0) {
+    if (i === 0) {
       const segment = halfW - wellHalf, center = wellHalf + segment / 2;
       for (const side of [-1, 1]) {
         box(pad, 0.025, 0.009, segment, lineMat, 0, deckY, side * center);
@@ -526,57 +515,53 @@ export function buildPlatform(isLanding) {
       );
     }
   }
-  if (isLanding) {
-    const hull = paint(0x26363e, 0.42, 0.62);
-    box(pad, 24.5, 0.68, 17.6, hull, 0, -1.43, 0);
-    box(pad, 24.3, 0.16, 17.4, copper, 0, -1.79, 0);
-    for (let j = -4; j <= 4; j++) {
-      for (const sign of [-1, 1]) {
-        const x = j * 2.6;
-        box(pad, 0.045, 0.54, 0.045, silver, x, 0.24, sign * 8.7);
-        if (j < 4) rod(pad, [x, 0.51, sign * 8.7], [x + 2.6, 0.51, sign * 8.7], 0.027, silver);
-      }
+  for (let i = 0; i < 4; i++)
+    box(
+      pad,
+      2.3,
+      0.23 + (3 - i) * 0.23,
+      0.43,
+      surface,
+      2.8,
+      -1.1 + (0.23 + (3 - i) * 0.23) / 2,
+      5.6 + i * 0.4,
+    );
+  for (const x of [1.75, 3.85]) rod(pad, [x, 0.86, 5.39], [x, -0.12, 7.1], 0.037, orange);
+  const tower = new T.Group();
+  tower.position.set(towerFoot.x, 0, towerFoot.z);
+  box(pad, 3.0, 0.87, 2.6, surface, towerFoot.x, -0.44, towerFoot.z);
+  pad.add(tower);
+  for (const x of [-0.48, 0.48])
+    for (const z of [-0.48, 0.48]) box(tower, 0.13, 15.2, 0.13, silver, x, 7.6, z);
+  for (let i = 0; i < 8; i++) {
+    const a = i * 1.8,
+      b = a + 1.8;
+    for (const z of [-0.48, 0.48]) {
+      rod(tower, [-0.48, a, z], [0.48, b, z], 0.05, silver);
+      rod(tower, [0.48, a, z], [-0.48, b, z], 0.05, silver);
     }
-    for (let i = 0; i < 3; i++) box(pad, 0.75, 0.02, 0.07, white, (i - 1) * 0.85, 0.005, 1.2);
-  } else {
-    for (let i = 0; i < 4; i++)
-      box(
-        pad,
-        2.3,
-        0.23 + (3 - i) * 0.23,
-        0.43,
-        surface,
-        2.8,
-        -1.1 + (0.23 + (3 - i) * 0.23) / 2,
-        5.6 + i * 0.4,
-      );
-    for (const x of [1.75, 3.85]) rod(pad, [x, 0.86, 5.39], [x, -0.12, 7.1], 0.037, orange);
+    box(tower, 1.3, 0.14, 1.3, dark, 0, b, 0);
   }
-  if (!isLanding) {
-    const tower = new T.Group();
-    tower.position.set(-3.1, 0, -1.95);
-    pad.add(tower);
-    for (const x of [-0.48, 0.48])
-      for (const z of [-0.48, 0.48]) box(tower, 0.13, 15.2, 0.13, silver, x, 7.6, z);
-    for (let i = 0; i < 8; i++) {
-      const a = i * 1.8,
-        b = a + 1.8;
-      for (const z of [-0.48, 0.48]) {
-        rod(tower, [-0.48, a, z], [0.48, b, z], 0.05, silver);
-        rod(tower, [0.48, a, z], [-0.48, b, z], 0.05, silver);
-      }
-      box(tower, 1.3, 0.14, 1.3, dark, 0, b, 0);
-    }
-    box(tower, 2.6, 0.23, 0.37, dark, 1.18, 10.3, 0);
-    for (const y of [5.4, 10.8, 14.4]) {
-      box(tower, 1.7, 0.085, 1.55, silver, 0, y + 0.1, 0);
-      for (const x of [-0.8, 0.8])
-        for (const z of [-0.7, 0.7]) box(tower, 0.038, 0.65, 0.038, silver, x, y + 0.45, z);
-      for (const z of [-0.7, 0.7]) rod(tower, [-0.8, y + 0.78, z], [0.8, y + 0.78, z], 0.028, orange);
-    }
-    for (const z of [-0.35, 0.35]) rod(tower, [-0.62, 0.35, z], [-0.62, 14.6, z], 0.03, dark);
-    for (let i = 0; i < 33; i++)
-      rod(tower, [-0.62, i * 0.43 + 0.4, -0.35], [-0.62, i * 0.43 + 0.4, 0.35], 0.023, silver);
+  box(tower, 2.6, 0.23, 0.37, dark, 1.18, 10.3, 0);
+  for (const y of [5.4, 10.8, 14.4]) {
+    box(tower, 1.7, 0.085, 1.55, silver, 0, y + 0.1, 0);
+    for (const x of [-0.8, 0.8])
+      for (const z of [-0.7, 0.7]) box(tower, 0.038, 0.65, 0.038, silver, x, y + 0.45, z);
+    for (const z of [-0.7, 0.7]) rod(tower, [-0.8, y + 0.78, z], [0.8, y + 0.78, z], 0.028, orange);
+  }
+  for (const z of [-0.35, 0.35]) rod(tower, [-0.62, 0.35, z], [-0.62, 14.6, z], 0.03, dark);
+  for (let i = 0; i < 33; i++)
+    rod(tower, [-0.62, i * 0.43 + 0.4, -0.35], [-0.62, i * 0.43 + 0.4, 0.35], 0.023, silver);
+  const shelterWall = paint(0xb3aaa0, 0.14, 0.88);
+  const shelterRoof = paint(0x77807c, 0.36, 0.72);
+  // A small open-sided work shelter sets the scale of the apron around the tower.
+  box(pad, 2.4, 2.65, 3.5, shelterWall, 14.9, 0.45, -15);
+  box(pad, 0.86, 2.01, 0.04, shelterRoof, 14.6, 0.135, -13.23);
+  for (const z of [-16.55, -13.45])
+    box(pad, 0.11, 2.8, 0.11, silver, 9.0, 0.53, z);
+  for (const side of [-1, 1]) {
+    const canopy = box(pad, 7.9, 0.105, 2.02, shelterRoof, 12.5, 1.96, -15 + side);
+    canopy.rotation.x = side * 0.12;
   }
   batchRigidParts(pad);
   return pad;

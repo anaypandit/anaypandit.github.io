@@ -157,7 +157,7 @@
         <div class="timeline-top">
           <h2><i data-icon="timeline"></i>Mission timeline</h2>
           <div class="timeline-links">
-            <span class="micro">Compressed replay</span
+            <a class="icon-text" href="?focus=world&amp;camera=booster&amp;at=15&amp;range=75&amp;rate=1&amp;play=1"><i data-icon="play"></i>Watch recovery</a
             ><button class="icon-text" id="shareView"><i data-icon="external"></i>Copy view link</button>
           </div>
         </div>
@@ -184,7 +184,7 @@
         <section class="panel mission-event">
           <header class="panel-head">
             <h2><i data-icon="activity"></i>Mission event</h2>
-            <span class="status-chip"><b></b>Scripted</span>
+            <span class="status-chip"><b></b>Flight time <span id="flightElapsed">00:00</span></span>
           </header>
           <div class="mission-copy" aria-live="polite">
             <h3 id="chapterTitle">Launch ready</h3>
@@ -243,9 +243,9 @@
           </figure>
           <div class="region-context">
             <dl>
-              <dt>Launch tower</dt><dd>Meridian lifts off at 28.46000° N, 80.55000° W on Cape Canaveral. Both pads are part of the simulated mission site.</dd>
+              <dt>Launch tower</dt><dd>The launch tower stands beside the rectangular hardstand. A paved service lane connects it to a separate circular landing area. Both pads are fictional placements on the Cape.</dd>
               <dt>Atlantic Ocean</dt><dd>Follow the joined stages east from the Florida coast. After separation the upper stage continues over the ocean.</dd>
-              <dt>Booster return</dt><dd>At 00:47 the first stage touches down on a separate pad about 130 m southwest of the launch tower.</dd>
+              <dt>Booster return</dt><dd>At 00:47 the first stage touches down on the circular pad about 190 m east-southeast of the launch stand.</dd>
             </dl>
           </div>
         </div>
@@ -266,10 +266,9 @@
           </div>
           <div>
             <h3>Launch and recovery</h3>
-            <p>Both stages follow the same track from Cape Canaveral until separation at 00:17.
-              Follow the booster back to its landing pad beside the launch tower, or stay with the
-              upper stage as it continues east over the Atlantic.</p>
-            <a href="?focus=world&amp;camera=upper&amp;at=17">See stage separation above Earth ↗</a>
+            <p>Watch the stack separate in real time at 00:17. The booster turns while it coasts, then
+              descends to the circular landing pad. The booster camera stays with it through touchdown.</p>
+            <a href="?focus=world&amp;camera=booster&amp;at=15&amp;range=75&amp;rate=1&amp;play=1">Watch booster separation and return ↗</a>
             <a href="?focus=world&amp;camera=site&amp;at=47&amp;range=400">See both pads at touchdown ↗</a>
           </div>
           <div>
@@ -289,12 +288,13 @@
           <div>
             <h3>Reference frames and gravity</h3>
             <p>
-              Latitude, longitude, and height above the WGS 84 ellipsoid define each position. The ascent
-              and return follow authored positions. After upper-stage cutoff the unpowered coast follows
-              a circular two-body solution and accounts for Earth’s rotation. Each second of coast replay
-              spans 12 model seconds. Atmospheric forces, higher gravity harmonics, and measured vehicle
-              attitude are outside this model.
+              The joined stack starts from rest with constant net acceleration. After release the
+              stages inherit its velocity and coast under uniform gravity. The booster turn, powered
+              return and upper-stage orbit insertion are illustrated. The final orbit uses two-body
+              gravity and Earth rotation. Flight time is compressed between events and runs at real
+              time during separation.
             </p>
+            <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/">NASA Glenn · motion under gravity ↗</a>
             <a href="https://earth-info.nga.mil/?dir=wgs84&amp;action=wgs84"
               >NGA · WGS 84 defining parameters ↗</a
             >

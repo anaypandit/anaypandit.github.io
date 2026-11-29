@@ -60,7 +60,7 @@ async function run() {
         el.dispatchEvent(new Event(event));
       };
       const targets = ['booster', 'upper', 'site'];
-      const chapterStarts = [0, 3, 17, 25, 35, 47, 54];
+      const chapterStarts = [0, 3, 17, 20, 35, 47, 54];
       let mismatch = 0;
       for (let i = 0; i < 300; i++) {
         const t = ((i * 1999) % 6001) / 100;
@@ -81,6 +81,15 @@ async function run() {
     });
     assert.equal(counts.mismatch, 0);
     console.log('PASS', counts.seeks, 'timeline seeks,', counts.targetChanges, 'target selections and', counts.distanceChanges, 'distance changes');
+    await page.goto(new URL('?camera=booster&at=15&range=75&play=1', base).href);
+    await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+    const recoveryCanvas = await page.locator('#globeCanvas').elementHandle();
+    await page.waitForFunction(() => Number(document.querySelector('#missionTime').value) >= 17.3);
+    assert.equal(await page.locator('#worldMode').inputValue(), 'booster');
+    assert.equal(await page.locator('#distanceValue').innerText(), '75 m');
+    assert.equal(await recoveryCanvas.evaluate(canvas => canvas === document.getElementById('globeCanvas')), true);
+    await page.locator('#miniPlay').click();
+    console.log('PASS recovery link starts playback and follows the booster through separation on the same Earth canvas');
     await page.goto(new URL('?focus=vehicle&mode=hangar&detail=payload&explode=1', base).href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     await page.locator('#vehicleCanvas').focus();
