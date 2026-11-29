@@ -33,33 +33,36 @@ export function fromWorld([x, y, z]) {
 export function location(lat, lon, h) {
   return { lat, lon, h, point: toWorld(lat, lon, h) };
 }
-// The exhibit starts at a rounded regional point in inland Gujarat. The location and
-// route are fictional. The named OmSpace offices and AROM flight site are separate.
-const start = [22, 71, 0],
-  split = [22.4, 71.4, 68000],
-  orbitStart = [28, 92, 365000];
+// The exhibit uses an illustrative pad on the Cape Canaveral headland. Its authored
+// eastbound route crosses the Atlantic on a compressed replay clock.
+export const launchSite = Object.freeze(location(28.46, -80.55, 0));
+export const landingSite = Object.freeze(location(28.4592, -80.551, 0));
+const start = [launchSite.lat, launchSite.lon, launchSite.h],
+  finish = [landingSite.lat, landingSite.lon, landingSite.h],
+  split = [28.51, -80.03, 68000],
+  orbitStart = [29, -59.55, 365000];
 const joined = [
   [0, ...start],
   [3, ...start],
-  [6, 22.002, 71.001, 900],
-  [11, 22.1, 71.08, 19000],
+  [6, 28.46, -80.548, 900],
+  [11, 28.47, -80.44, 19000],
   [17, ...split],
 ];
 const upperKeys = [
   [17, ...split],
-  [26, 23.7, 73.6, 143000],
-  [37, 25.8, 78.9, 255000],
-  [47, 27.4, 86.1, 337000],
+  [26, 28.63, -77.95, 143000],
+  [37, 28.86, -72.65, 255000],
+  [47, 28.98, -65.45, 337000],
   [54, ...orbitStart],
 ];
 const returnKeys = [
   [17, ...split],
-  [24, 22.6, 71.7, 78000],
-  [35, 22.15, 71.1, 34000],
-  [41, 22.02, 71.02, 2700],
-  [45, start[0], start[1], 42],
-  [47, ...start],
-  [60, ...start],
+  [24, 28.54, -79.75, 78000],
+  [35, 28.49, -80.36, 34000],
+  [41, 28.465, -80.525, 2700],
+  [45, landingSite.lat, landingSite.lon, 42],
+  [47, ...finish],
+  [60, ...finish],
 ];
 function interpolate(points, t) {
   let i = 1;
@@ -91,28 +94,5 @@ export function missionPosition(t) {
     booster: shared || interpolate(returnKeys, t),
     attached,
     source: t >= 54 ? 'Two-body coast' : 'Authored position',
-  };
-}
-export function geoTrack(rows) {
-  // Follow the nearer arc across the date line. Samples retain their original coordinates.
-  return (t) => {
-    let lo = 0,
-      hi = rows.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (rows[mid].t < t) lo = mid + 1;
-      else hi = mid;
-    }
-    const b = rows[lo],
-      a = rows[Math.max(0, lo - 1)],
-      mix = a === b ? 0 : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
-    const delta = ((b.lon - a.lon + 540) % 360) - 180,
-      lon = ((a.lon + mix * delta + 540) % 360) - 180;
-    const p = location(
-      a.lat + (b.lat - a.lat) * mix,
-      lon,
-      a.geoHeight + (b.geoHeight - a.geoHeight) * mix,
-    );
-    return { upper: p, booster: p, attached: true, source: 'Recorded track' };
   };
 }

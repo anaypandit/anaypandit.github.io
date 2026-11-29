@@ -433,7 +433,6 @@ h1 {
   background: linear-gradient(#1b2d46, #50637a);
 }
 .terrain {
-  background: url(assets/range.webp) center 60% / cover no-repeat;
 }
 .scene-overlay {
   pointer-events: none;

@@ -6,9 +6,9 @@ import {
   fromWorld,
   circularCoast,
   missionPosition,
-  geoTrack,
+  launchSite,
+  landingSite,
 } from './mission/world-state.js';
-import { parseRecording } from './mission/recording.js';
 const near = (x, y, tolerance) => assert.ok(Math.abs(x - y) <= tolerance, `${x} differs from ${y}`);
 test('WGS 84 axes, poles, and geodetic round trips', () => {
   near(toWorld(0, 0, 0)[0], 6378137, 1e-7);
@@ -35,36 +35,23 @@ test('circular coast conserves radius and accounts for Earth rotation over one i
   near(end.lat, origin.lat, 1e-9);
   near(end.lon - origin.lon, (-earthModel.omega * period * 180) / Math.PI, 1e-8);
   const state = missionPosition(54).upper;
-  near(state.lat, 28, 1e-9);
-  near(state.lon, 92, 1e-9);
+  near(state.lat, 29, 1e-9);
+  near(state.lon, -59.55, 1e-9);
   near(state.h, 365000, 1e-6);
 });
-test('stages separate over the illustrated Gujarat range and the booster returns to the same pad', () => {
+test('stages fly east over the Atlantic and the booster lands beside the launch tower', () => {
   const pad = missionPosition(0).booster;
-  assert.deepEqual([pad.lat, pad.lon, pad.h], [22, 71, 0]);
+  assert.deepEqual([pad.lat, pad.lon, pad.h], [28.46, -80.55, 0]);
   assert.deepEqual(missionPosition(12).upper, missionPosition(12).booster);
   assert.deepEqual(missionPosition(17).upper, missionPosition(17).booster);
+  for (const t of [11, 17, 26, 37, 47, 54, 60])
+    assert.ok(missionPosition(t).upper.lon > missionPosition(t - 1).upper.lon);
+  assert.ok(missionPosition(24).booster.lon > missionPosition(17).booster.lon);
+  assert.ok(missionPosition(41).booster.lon < missionPosition(35).booster.lon);
   assert.ok(missionPosition(47).upper.h > 0);
-  assert.deepEqual(missionPosition(47).booster, pad);
+  assert.deepEqual(pad, launchSite);
+  assert.deepEqual(missionPosition(47).booster, landingSite);
+  const separation = Math.hypot(...pad.point.map((v, i) => v - landingSite.point[i]));
+  near(separation, 132, 1);
   assert.deepEqual(missionPosition(60).booster, missionPosition(47).booster);
-});
-test('recording import preserves source time, optional channels, and quoted labels', () => {
-  const r = parseRecording(
-    '\uFEFFtime_s,altitude_m,vertical_velocity_m_s,phase\r\n10,2,1,"One, two"\r\n11,3,1,"Say ""hello"""\r\n',
-  );
-  assert.equal(r.rows[0].sourceTime, 10);
-  assert.equal(r.rows[0].t, 0);
-  assert.equal(r.rows[1].phase, 'Say "hello"');
-  assert.equal(r.rows[0].phase, 'One, two');
-  assert.throws(() => parseRecording('time_s,altitude_m,vertical_velocity_m_s\n0,3,2\n0,4,2'));
-  assert.throws(() => parseRecording('time_s,altitude_m,vertical_velocity_m_s\n0,NaN,2\n1,4,2'));
-});
-test('measured geographic tracks preserve ellipsoid heights and cross the date line locally', () => {
-  const head = 'time_s,altitude_m,vertical_velocity_m_s,latitude_deg,longitude_deg,ellipsoid_height_m';
-  const data = parseRecording(head + '\n5,0,1,15,179,80\n7,2,1,15,-179,82');
-  assert.ok(data.georeferenced);
-  const p = geoTrack(data.rows)(1).upper;
-  near(Math.abs(p.lon), 180, 1e-9);
-  near(p.h, 81, 1e-7);
-  assert.throws(() => parseRecording(head + '\n0,0,1,91,5,0\n1,1,1,91,5,1'));
 });

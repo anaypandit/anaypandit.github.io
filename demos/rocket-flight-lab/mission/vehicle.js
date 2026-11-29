@@ -441,7 +441,7 @@ export function buildVehicle() {
     moving.add(blade);
   }
   batchRigidParts(root, moving);
-  // Keep the authored slender elevation independent of the globe camera's marker magnification.
+  // Apply the exhibit's exterior profile once in model space.
   for (const stage of [booster, upper]) {
     const shell = new T.Group();
     shell.add(...stage.children.slice());

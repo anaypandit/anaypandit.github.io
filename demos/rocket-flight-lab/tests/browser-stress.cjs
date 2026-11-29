@@ -39,20 +39,33 @@ async function run() {
     });
     await page.goto(base.href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+    assert.equal(await page.locator('#vehiclePanel').isHidden(), true);
+    assert.equal(await page.locator('#earthPanel').isVisible(), true);
+    const distances = [];
+    for (const metres of [55, 400, 250000, 24000000]) {
+      await page.locator('[data-range="' + metres + '"]').click();
+      await page.waitForFunction(
+        (range) => document.querySelector('[data-range="' + range + '"]').getAttribute('aria-pressed') === 'true',
+        metres,
+      );
+      assert.match(await page.locator('#worldScale').innerText(), /1:1/);
+      distances.push(Number(await page.locator('#distanceRange').inputValue()));
+    }
+    assert.deepEqual(distances, [...new Set(distances)].sort((a, b) => a - b));
+    await page.locator('#geoLabel').waitFor({ state: 'visible' });
     const counts = await page.evaluate(async () => {
       const get = (id) => document.getElementById(id);
       const change = (el, value, event) => {
         el.value = value;
         el.dispatchEvent(new Event(event));
       };
-      const states = ['auto', 'booster', 'upper'],
-        world = ['upper', 'globe', 'booster'];
+      const targets = ['booster', 'upper', 'site'];
       const chapterStarts = [0, 3, 17, 25, 35, 47, 54];
       let mismatch = 0;
       for (let i = 0; i < 300; i++) {
         const t = ((i * 1999) % 6001) / 100;
-        change(get('viewMode'), states[i % 3], 'change');
-        change(get('worldMode'), world[Math.floor(i / 3) % 3], 'change');
+        change(get('worldMode'), targets[i % targets.length], 'change');
+        change(get('distanceRange'), (i * 41) % 1001, 'input');
         change(get('missionTime'), t, 'input');
         const actual = Number(get('missionTime').value);
         if (
@@ -64,10 +77,10 @@ async function run() {
           mismatch++;
         if (i % 5 === 4) await new Promise(requestAnimationFrame);
       }
-      return { seeks: 300, cameraChanges: 600, mismatch };
+      return { seeks: 300, targetChanges: 300, distanceChanges: 300, mismatch };
     });
     assert.equal(counts.mismatch, 0);
-    console.log('PASS', counts.seeks, 'timeline seeks and', counts.cameraChanges, 'camera changes');
+    console.log('PASS', counts.seeks, 'timeline seeks,', counts.targetChanges, 'target selections and', counts.distanceChanges, 'distance changes');
     await page.goto(new URL('?focus=vehicle&mode=hangar&detail=payload&explode=1', base).href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     await page.locator('#vehicleCanvas').focus();
@@ -89,6 +102,7 @@ async function run() {
     assert.equal(await page.locator('#detailFocus').inputValue(), 'aft');
     assert.equal(await page.locator('#vehicleState').innerText(), 'Assembled vehicle');
     await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#vehiclePanel').isHidden(), true);
     await page.getByRole('button', { name: 'Seek to On pad at 0 seconds' }).click();
     await page.locator('[data-expand="earthPanel"]').click();
     await page.locator('#missionRate').selectOption('4');
@@ -116,18 +130,15 @@ async function run() {
           window.lossExtensions[id] = ext;
           ext.loseContext();
         }, id);
-      await page.waitForFunction(
-        () =>
-          document.querySelector('#worldMode').disabled && document.querySelector('#viewMode').disabled,
-      );
+      await page.waitForFunction(() => document.querySelector('#worldMode').disabled);
       await page.getByRole('button', { name: 'Seek to Touchdown at 47 seconds' }).click();
       await page.waitForFunction(() =>
-        document.querySelector('#vehicleCanvas').style.backgroundImage.includes('phase-5'),
+        document.querySelector('#globeCanvas').style.backgroundImage.includes('phase-5'),
       );
       for (const id of ids) {
         await page.evaluate((id) => window.lossExtensions[id].restoreContext(), id);
         await page.waitForFunction(
-          (id) => !document.getElementById(id === 'globeCanvas' ? 'worldMode' : 'viewMode').disabled,
+          (id) => !document.getElementById(id).getContext('webgl2').isContextLost(),
           id,
         );
       }

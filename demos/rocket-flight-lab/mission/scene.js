@@ -76,51 +76,27 @@ export function surfaceLighting() {
   environmentMap.mapping = T.EquirectangularReflectionMapping;
   return environmentMap;
 }
-export function makeStars(scene, radius, count) {
-  const pos = [],
-    colors = [];
-  let seed = 147;
-  function next() {
-    seed = (seed * 48271) % 2147483647;
-    return seed / 2147483647;
-  }
-  for (let i = 0; i < count; i++) {
-    const y = next() * 2 - 1,
-      a = next() * Math.PI * 2,
-      r = Math.sqrt(1 - y * y),
-      lum = 0.25 + next() * 0.65;
-    pos.push(r * Math.sin(a) * radius, y * radius, r * Math.cos(a) * radius);
-    colors.push(lum * 0.88, lum * 0.91, lum);
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  const points = new T.Points(
-    g,
-    new T.PointsMaterial({
-      size: 1.4,
-      sizeAttenuation: false,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.87,
-      depthWrite: false,
-    }),
-  );
-  scene.add(points);
-  return points;
-}
-export function orbitInput(canvas, redraw, defaults) {
+export function orbitInput(canvas, redraw, defaults, distanceLimits = null) {
   const state = { ...defaults };
   const pointers = new Map();
   let span = 0;
   function orbit(dx, dy) {
     state.yaw += dx;
-    state.pitch = clamp(state.pitch + dy, -1.46, 1.46);
+    state.pitch = clamp(state.pitch + dy, -1.55, 1.55);
+    redraw();
+  }
+  function setDistance(meters) {
+    if (!distanceLimits || !Number.isFinite(meters)) return;
+    state.distance = clamp(meters, distanceLimits.min, distanceLimits.max);
     redraw();
   }
   function zoom(factor) {
-    state.zoom = clamp(state.zoom * factor, 0.65, 2.5);
-    redraw();
+    if (!(factor > 0)) return;
+    if (distanceLimits) setDistance(state.distance / factor);
+    else {
+      state.zoom = clamp(state.zoom * factor, 0.65, 2.5);
+      redraw();
+    }
   }
   function distance() {
     const [a, b] = pointers.values();
@@ -176,11 +152,14 @@ export function orbitInput(canvas, redraw, defaults) {
     if (!values || values.length !== 3 || !values.every(Number.isFinite)) return;
     const [yaw, pitch, level] = values;
     state.yaw = yaw % (2 * Math.PI);
-    state.pitch = clamp(pitch, -1.46, 1.46);
-    state.zoom = clamp(level, 0.65, 2.5);
-    redraw();
+    state.pitch = clamp(pitch, -1.55, 1.55);
+    if (distanceLimits) setDistance(level);
+    else {
+      state.zoom = clamp(level, 0.65, 2.5);
+      redraw();
+    }
   }
-  return { state, zoom, reset, restore };
+  return { state, zoom, setDistance, reset, restore };
 }
 export function frameCamera(camera, target, radius, yaw, pitch) {
   camera.position.set(

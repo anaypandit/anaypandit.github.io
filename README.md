@@ -8,7 +8,7 @@ I’m an ASMSA student in Arkansas. This portfolio brings together my work in so
 
 | Project | What I worked on |
 | --- | --- |
-| [Rocket Flight Lab](https://anaypandit.github.io/projects/rocket-flight-lab/) | A browser simulator for exploring how thrust, mass, gravity, and drag affect vertical flight. [Try the simulator](https://anaypandit.github.io/demos/rocket-flight-lab/). |
+| [Rocket Flight Lab](https://anaypandit.github.io/projects/rocket-flight-lab/) | A 3D mission replay from Cape Canaveral with stage separation, booster recovery, and a full-scale vehicle inspector. [Try the simulator](https://anaypandit.github.io/demos/rocket-flight-lab/). |
 | [VEX Robotics](https://anaypandit.github.io/projects/vex-robotics/) | President of ASMSA Robotics and former captain at Pinnacle View. |
 | [Model Aviation](https://anaypandit.github.io/projects/model-aviation/) | President of ASMSA’s Model Aviation Student Club. I built a radio-controlled plane and work on club projects. |
 | [MindBloom](https://anaypandit.github.io/projects/mindbloom/) | A team prototype that turns student wellness check-ins into patterns counselors can review. |

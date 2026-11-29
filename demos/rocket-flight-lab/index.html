@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0c0f12" />
     <meta
       name="description"
-      content="Explore Meridian, an independent 3D interpretation of OmSpace’s Infinity One. Inspect the vehicle and follow a small-satellite mission and vertical pad return over western India."
+      content="Follow Meridian from Cape Canaveral out over the Atlantic. Inspect the 21-meter rocket in 3D, track both stages above Earth, and watch the booster return to the Florida coast."
     />
     <title>Meridian flight deck · Rocket Flight Lab</title>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
@@ -20,10 +20,7 @@
     <header class="site-header">
       <div class="header-inner">
         <a class="brand" href="index.html"><img src="assets/mark.svg" alt="" />Rocket Flight Lab</a>
-        <nav aria-label="Workspace">
-          <a href="index.html" aria-current="page">Orbital mission</a
-          ><a href="telemetry.html">Telemetry</a><a href="lab.html">Vertical lab</a>
-        </nav>
+        <nav aria-label="Flight deck"><a href="#views">Mission</a><a href="#regionTitle">Site map</a></nav>
         <a class="source" href="https://github.com/anaypandit/rocket-flight-lab"
           ><i data-icon="github"></i><span>Source</span><i data-icon="external"></i
         ></a>
@@ -35,7 +32,7 @@
           <div class="eyebrow"><span class="signal-bars" aria-hidden="true"></span> Mission control</div>
           <h1>Meridian flight deck</h1>
           <p class="intro-meta">
-            <span class="vehicle-id">RFL–02</span><span class="meta-divider"></span>An independent study of OmSpace’s Infinity One
+            <span class="vehicle-id">RFL–02</span><span class="meta-divider"></span>Cape Canaveral, Florida
           </p>
         </div>
         <div class="primary-actions">
@@ -46,19 +43,12 @@
         </div>
       </div>
       <div class="mission-views" id="views">
-        <section class="panel view-panel" id="vehiclePanel" aria-labelledby="vehicleTitle">
+        <section class="panel view-panel" id="vehiclePanel" aria-labelledby="vehicleTitle" hidden>
           <header class="panel-head">
-            <h2 id="vehicleTitle"><i data-icon="focus"></i>Vehicle camera</h2>
-            <label class="mode-select"
-              ><span class="sr-only">Camera target</span
-              ><select id="viewMode">
-                <option value="auto">Director</option>
-                <option value="upper">Upper stage</option>
-                <option value="booster">Booster</option>
-                <option value="hangar">Hangar</option></select
-              ><i data-icon="down"></i
-            ></label>
+            <h2 id="vehicleTitle"><i data-icon="cube"></i>Vehicle inspector</h2>
+            <span class="micro">Meridian · 21 m</span>
           </header>
+          <p class="renderer-status" id="studioStatus" role="status" hidden></p>
           <div class="mission-view vehicle-window">
             <canvas
               id="vehicleCanvas"
@@ -67,7 +57,7 @@
             ></canvas>
             <div class="camera-corners" aria-hidden="true"></div>
             <div class="cam-label">
-              <span class="cam-dot"></span><span id="cameraTag">CAM 01 / DIRECTOR</span>
+              <span class="cam-dot"></span><span id="cameraTag">STUDIO / INSPECTION</span>
             </div>
             <div class="view-tools">
               <button data-camera="vehicle" data-action="zoom-in" aria-label="Zoom vehicle in">
@@ -76,13 +66,13 @@
                 <i data-icon="minus"></i></button
               ><button data-camera="vehicle" data-action="reset" aria-label="Reset vehicle camera">
                 <i data-icon="reset"></i></button
-              ><button data-expand="vehiclePanel" aria-label="Expand vehicle view">
+              ><button data-expand="vehiclePanel" aria-label="Close vehicle inspector">
                 <i data-icon="expand"></i>
               </button>
             </div>
             <div class="scene-caption">
-              <div class="micro" id="shotType">Vehicle state</div>
-              <strong id="vehicleState">On the pad</strong>
+              <div class="micro" id="shotType">Full-scale model</div>
+              <strong id="vehicleState">Assembled vehicle</strong>
             </div>
             <div class="hangar-tools" hidden>
               <label
@@ -102,14 +92,14 @@
         </section>
         <section class="panel view-panel" id="earthPanel" aria-labelledby="earthTitle">
           <header class="panel-head">
-            <h2 id="earthTitle"><i data-icon="globe"></i>Earth + vehicle</h2>
+            <h2 id="earthTitle"><i data-icon="globe"></i>Earth &amp; vehicle</h2>
             <div class="world-options">
               <label class="mode-select"
                 ><span class="sr-only">Earth camera target</span
                 ><select id="worldMode">
-                  <option value="globe">Whole Earth</option>
-                  <option value="upper">Chase upper stage</option>
-                  <option value="booster">Chase booster</option></select
+                  <option value="booster">Follow booster</option>
+                  <option value="upper">Follow upper stage</option>
+                  <option value="site">Launch site</option></select
                 ><i data-icon="down"></i></label
               ><button class="path-toggle" id="paths" aria-pressed="true">
                 <i data-icon="layers"></i>Paths
@@ -120,11 +110,11 @@
             <canvas
               id="globeCanvas"
               tabindex="0"
-              aria-label="Three-dimensional Earth. Drag or use arrow keys to rotate the globe. Plus and minus zoom. Home resets."
+              aria-label="Earth and Meridian at true scale. Drag or use arrow keys to orbit. Scroll, pinch, or use plus and minus to change camera distance. Home resets."
             ></canvas>
             <div class="camera-corners" aria-hidden="true"></div>
             <div class="cam-label">
-              <span class="cam-dot"></span><span id="worldCameraTag">CAM 02 / GLOBAL</span>
+              <span class="cam-dot"></span><span id="worldCameraTag">EARTH FRAME · 1:1</span>
             </div>
             <div class="view-tools">
               <button data-camera="globe" data-action="zoom-in" aria-label="Zoom Earth in">
@@ -137,15 +127,27 @@
                 <i data-icon="expand"></i>
               </button>
             </div>
-            <span class="geo-label" id="geoLabel" hidden>RFL–02</span>
+            <span class="geo-label" id="geoLabel" hidden>Meridian</span>
+            <span class="site-label launch-label" id="launchLabel" hidden>Launch tower</span>
+            <span class="site-label landing-label" id="landingLabel" hidden>Landing pad</span>
             <div class="map-legend">
               <span><b></b>Ascent</span><span><b></b>Recovery</span>
             </div>
             <a
               class="nasa-credit"
-              href="https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/"
-              >NASA Blue Marble ↗</a
+              href="https://github.com/anaypandit/rocket-flight-lab/blob/main/assets/ARTWORK.md"
+              >Earth imagery ↗</a
             >
+          </div>
+          <div class="distance-tools">
+            <label for="distanceRange">Camera distance <output id="distanceValue" for="distanceRange">55 m</output></label>
+            <input id="distanceRange" type="range" min="0" max="1000" step="1" value="125" aria-label="Camera distance from vehicle" />
+            <div class="distance-presets" aria-label="Camera distance presets">
+              <button type="button" data-range="55">Vehicle</button>
+              <button type="button" data-range="400">Both pads</button>
+              <button type="button" data-range="250000">Coast</button>
+              <button type="button" data-range="24000000">Earth</button>
+            </div>
           </div>
           <div class="world-readout"><span id="worldCoords"></span><span id="worldScale"></span></div>
         </section>
@@ -186,7 +188,7 @@
           </header>
           <div class="mission-copy" aria-live="polite">
             <h3 id="chapterTitle">Launch ready</h3>
-            <p id="chapterNote">The assembled vehicle is on the range stand.</p>
+            <p id="chapterNote">Meridian stands on its Cape Canaveral launch pad.</p>
           </div>
           <dl class="stage-state">
             <div>
@@ -226,85 +228,58 @@
       </div>
       <section class="panel program-region" aria-labelledby="regionTitle">
         <header class="panel-head">
-          <h2 id="regionTitle"><i data-icon="globe"></i>OmSpace in Gujarat</h2>
-          <span class="micro">Western India</span>
+          <h2 id="regionTitle"><i data-icon="globe"></i>Cape Canaveral mission map</h2>
+          <span class="micro">Florida · Atlantic coast</span>
         </header>
         <div class="region-layout">
           <figure class="region-figure">
-            <div class="region-map" role="img" aria-label="Regional map with Sanand just west of Ahmedabad and Dholera to the south, near the Gulf of Khambhat.">
-              <span class="region-pin ahmedabad"><b>Ahmedabad</b></span>
-              <span class="region-pin sanand"><b>Sanand</b></span>
-              <span class="region-pin dholera"><b>Dholera</b></span>
-              <span class="region-water">Gulf of Khambhat</span>
+            <div class="region-map" role="img" aria-label="Map of Florida’s Space Coast with the Meridian site on Cape Canaveral, Titusville to the northwest, Cocoa Beach to the south, and the Atlantic Ocean to the east.">
+              <span class="region-pin titusville"><b>Titusville</b></span>
+              <span class="region-pin meridian-pad"><b>Meridian site</b></span>
+              <span class="region-pin cocoa-beach"><b>Cocoa Beach</b></span>
+              <span class="region-water">Atlantic Ocean</span>
             </div>
-            <figcaption>Town locations · 15 Jan 2024 · <a href="https://worldview.earthdata.nasa.gov/?v=70.65,21.72,74.05,23.38&amp;t=2024-01-15&amp;l=MODIS_Terra_CorrectedReflectance_TrueColor">NASA Terra / MODIS ↗</a></figcaption>
+            <figcaption>North up · 28 Nov 2024 · <a href="https://worldview.earthdata.nasa.gov/?v=-81.14,28.263,-80.205,28.693&amp;t=2024-11-28&amp;l=HLS_S30_Nadir_BRDF_Adjusted_Reflectance">NASA HLS / Sentinel-2 ↗</a></figcaption>
           </figure>
           <div class="region-context">
             <dl>
-              <dt>Ahmedabad</dt><dd>OmSpace’s corporate office is in Ambli.</dd>
-              <dt>Sanand</dt><dd>The company lists its manufacturing hub in the Iyava industrial area.</dd>
-              <dt>Near Dholera</dt><dd>AROM, the separate sounding rocket, flew from Bavaliyari in March 2026 and returned by parachute.</dd>
+              <dt>Launch tower</dt><dd>Meridian lifts off at 28.46000° N, 80.55000° W on Cape Canaveral. Both pads are part of the simulated mission site.</dd>
+              <dt>Atlantic Ocean</dt><dd>Follow the joined stages east from the Florida coast. After separation the upper stage continues over the ocean.</dd>
+              <dt>Booster return</dt><dd>At 00:47 the first stage touches down on a separate pad about 130 m southwest of the launch tower.</dd>
             </dl>
-            <p>Meridian uses a fictional land pad in Gujarat. The public sources reviewed do not identify an operational Infinity One launch or landing pad.</p>
           </div>
         </div>
       </section>
       <details class="panel reference-panel" id="references">
         <summary>
-          <span><i data-icon="book"></i>Research and model fidelity</span><i data-icon="down"></i>
+          <span><i data-icon="book"></i>About the model and map</span><i data-icon="down"></i>
         </summary>
         <div class="reference-grid">
           <div>
-            <h3>Exterior and scale</h3>
-            <p>The exhibition model shows a fine seam where the rounded nose meets the charcoal body.
-              OmSpace’s fairing illustration shows a pale rim along each open half. Meridian follows
-              those details and carries its own lettering. The 21 m height is the lab’s chosen scale.</p>
+            <h3>Meridian in the hangar</h3>
+            <p>The 21 m model has a split nose fairing, a small satellite, and folding landing legs.
+              Rotate the assembled vehicle or open the fairing to see how the satellite sits inside.
+              The booster has three modeled outlets and the upper stage has one.</p>
             <a href="?focus=vehicle&amp;mode=hangar&amp;detail=payload&amp;explode=1">Open the fairing in 3D ↗</a>
-            <a href="https://static.wixstatic.com/media/bdf42b_fec60adf893d414098edc1570717c82c~mv2.jpeg">OmSpace · exhibition model photo ↗</a>
-            <a href="https://static.wixstatic.com/media/bdf42b_36618179b9c846519aaeb54ca6299f97~mv2.png">OmSpace · open fairing illustration ↗</a>
-          </div>
-          <div>
-            <h3>How many engines?</h3>
-            <p><strong>First stage.</strong> Three bell-shaped outlets are visible in OmSpace’s front
-              illustration. The exhibition photo and landing animation obscure the underside.
-              The installed total is unconfirmed.</p>
-            <p><strong>Upper stage.</strong> The separation sequence gives no clear view of the base.
-              Meridian’s single bell is illustrative. OmSpace also depicts a separate kick stage,
-              whose engine count is unconfirmed.</p>
             <a href="?focus=vehicle&amp;mode=hangar&amp;detail=aft&amp;explode=0">Inspect the booster outlets in 3D ↗</a>
-            <a href="https://www.omspacerocket.com/rocket">OmSpace · first-stage and engine illustrations ↗</a>
-            <a href="https://www.youtube.com/watch?v=y4fFngbcqao&amp;t=91s">OmSpace · separation animation at 1:31 ↗</a>
-          </div>
-          <div>
-            <h3>Small-satellite mission</h3>
-            <p>Infinity One is in development for dedicated launches to low Earth orbit. Its
-              product page advertises up to 500 kg to LEO and a 48-hour turnaround goal. The company’s
-              About page gives 150 kg. Both figures are published targets. Meridian’s replay carries
-              a representative small satellite.</p>
-            <a href="https://www.omspacerocket.com/infinityone">OmSpace · product targets ↗</a>
-            <a href="https://www.omspacerocket.com/aboutus">OmSpace · company overview ↗</a>
-          </div>
-          <div>
-            <h3>Return to the pad</h3>
-            <p>In OmSpace’s concept animation the long dark legs lie close to the booster in flight.
-              At touchdown, a slim diagonal stay and a broad lower blade form an open triangle.
-              OmSpace reported completing leg trials in October 2026. Meridian depicts the proposed
-              vertical recovery. AROM’s March 2026 sounding-rocket
-              flight used two parachutes.</p>
             <a href="?focus=vehicle&amp;mode=hangar&amp;detail=gear&amp;explode=1">Inspect the deployed legs in 3D ↗</a>
-            <a href="https://www.youtube.com/watch?v=y4fFngbcqao&amp;t=104s">OmSpace · landing animation at 1:44 ↗</a>
-            <a href="https://www.linkedin.com/pulse/landing-legs-ready-another-milestone-towards-vision-2030-omspace-i6hmf">OmSpace · October landing-leg trials ↗</a>
-            <a href="https://www.omspacerocket.com/post/omspace-s-sounding-rocket-success-a-proof-point-on-the-road-to-infinity-one">OmSpace · AROM flight account ↗</a>
-            <a href="https://ediindia.org/edii-newsletter/edii-report-137/cradle-incubated-omspace-successfully-launches-first-sounding-rocket/">EDII · Bavaliyari launch account ↗</a>
+          </div>
+          <div>
+            <h3>Launch and recovery</h3>
+            <p>Both stages follow the same track from Cape Canaveral until separation at 00:17.
+              Follow the booster back to its landing pad beside the launch tower, or stay with the
+              upper stage as it continues east over the Atlantic.</p>
+            <a href="?focus=world&amp;camera=upper&amp;at=17">See stage separation above Earth ↗</a>
+            <a href="?focus=world&amp;camera=site&amp;at=47&amp;range=400">See both pads at touchdown ↗</a>
           </div>
           <div>
             <h3>Earth imagery</h3>
             <p>
-              The whole-Earth surface and separate cloud layer come from NASA’s 2002 Blue Marble
-              collection. Land observations were composited from 2001. The cloud pattern is archival. The
-              map wraps around a WGS 84 ellipsoid. Both stages and their paths share Earth-fixed
-              coordinates. Whole Earth enlarges the vehicle symbols. Chase cameras show the vehicle in
-              meters at 1:1 scale.
+              Near the pads, the camera shows USDA aerial photography from 2023. Along the Space Coast
+              it shows NASA Sentinel-2 imagery from 2024. NASA’s archival Blue Marble imagery covers
+              the whole WGS 84 ellipsoid. Both stages and their paths share Earth-fixed
+              coordinates. One metre in the rocket model equals one metre on Earth at every camera distance.
+              A locator identifies the vehicle when its outline becomes too small to see.
             </p>
             <a
               href="https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/"
@@ -335,7 +310,7 @@
     </footer>
     <noscript
       ><p>
-        Enable JavaScript to explore the mission. <a href="lab.html">Open the vertical lab</a>.
+        Enable JavaScript to replay the mission and move the 3D camera.
       </p></noscript
     >
   </body>
