@@ -27,14 +27,14 @@ Every ordinary visit starts at 1×. One wall-clock second advances the flight by
 
 ## Research and credits
 
-The [Site & model notes](https://anaypandit.github.io/demos/rocket-flight-lab/#references) explain how the Cape imagery was processed, which inputs are assumed and how the recovery schedule relates to the illustrated flight.
+The [Simulation guide](https://anaypandit.github.io/demos/rocket-flight-lab/#references) explain how the Cape imagery was processed, which inputs are assumed and how the recovery schedule relates to the illustrated flight.
 
 - NASA's Crew-9 and Crew-12 timelines distinguish three burns during a return to land. Boostback brings the first stage back toward the Cape. An engine-first entry burn reduces its speed as it descends into denser air. After another unpowered interval, the landing burn slows the final descent. NASA's postflight photograph shows the Crew-12 booster on a separate landing pad inside its launch complex. [Crew-9 milestones](https://www.nasa.gov/blogs/spacestation/2024/09/28/nasas-spacex-crew-9-launch-day-milestones/) · [Crew-12 milestones](https://www.nasa.gov/blogs/commercialcrew/2026/02/13/nasas-spacex-crew-12-launch-milestones/) · [Crew-12 landing report](https://www.nasa.gov/blogs/spacestation/2026/02/13/crew-12-falcon-9-first-stage-returns/)
 - Recovery depends on the mission. SpaceX's sample Falcon 9 offshore profile shows a flip, entry burn, grid-fin steering and a landing on a ship downrange. A return all the way to the Cape calls for a different flight profile. Falcon 9 has nine first-stage engines and one upper-stage engine. Meridian’s one-per-stage configuration and recovery apron are exhibit choices. [SpaceX Falcon User's Guide, §10.7](https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=95) · [SpaceX Falcon 9](https://www.spacex.com/vehicles/falcon-9/)
 
 - Historical photos of the Cape’s early paved complexes and work shelters informed the modeled apron, offset tower and service lane. [Cape Canaveral Space Force Museum](https://ccspacemuseum.org/facilities/launch-complexes-3-4/)
 
-- Open *Explore Cape imagery* on the Site & model tab for an overhead view of the coast. The detailed coastal layer uses true-color Sentinel-2 satellite imagery from 28 November 2024 at 10 m per pixel. At historic LC-5 the closest layer uses USDA NAIP aerial photographs from 30 July 2025 at 30 cm per pixel. A wider NASA HLS image also supplies the locator map. [Imagery credits and coverage](assets/ARTWORK.md)
+- Open *Explore Cape imagery* on the Simulation guide for an overhead view of the coast. The detailed coastal layer uses true-color Sentinel-2 satellite imagery from 28 November 2024 at 10 m per pixel. At historic LC-5 the closest layer uses USDA NAIP aerial photographs from 30 July 2025 at 30 cm per pixel. A wider NASA HLS image also supplies the locator map. [Imagery credits and coverage](assets/ARTWORK.md)
 - Earth dimensions, nominal rotation rate and gravitational parameter follow NGA’s WGS 84 defining parameters. [NGA World Geodetic System 1984](https://earth-info.nga.mil/?dir=wgs84&action=wgs84)
 - The original procedural 3D vehicle uses Three.js r160 under its included MIT license. The interface uses Instrument Sans and IBM Plex Mono under their included SIL Open Font Licenses. [Three.js](https://threejs.org/)
 

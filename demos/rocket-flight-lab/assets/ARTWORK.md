@@ -11,7 +11,7 @@ The mission camera uses georeferenced imagery at six scales. The tower, landing 
 | Florida and the western Atlantic | NASA Blue Marble Next Generation satellite composite at 500 m source resolution, cropped to 89°–69° W and 21°–37° N. [NASA Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) |
 | Whole Earth | NASA’s 2002 Blue Marble collection. The surface combines observations from 2001 with ocean color, and the cloud layer is archival. Imagery by Reto Stöckli, with ocean color and compositing contributions by Robert Simmon. [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) |
 
-The chapter stills and project preview are rendered from the mission camera.
+The chapter stills and project preview are rendered from the mission camera. The Simulation guide’s separation image is a crop of the unguided flight at T+01:31.6, with both stages coasting above the Cape. The recovery image shows the illustrated landing burn.
 
 The three most detailed textures were reprojected from the source GeoTIFFs to north-up WGS 84 geographic rasters. Their pixel-edge bounds are used directly by the globe mesh. Resolution figures describe sampling at the centre of each view. The imagery is stored with the demo for offline playback.
 

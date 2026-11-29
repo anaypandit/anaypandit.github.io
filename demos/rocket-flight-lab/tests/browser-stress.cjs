@@ -48,6 +48,49 @@ async function run() {
         assert.equal(await p.locator('#' + id).isHidden(), true);
       }
     }
+    async function checkGuide(p) {
+      const articles = p.locator('#site article');
+      assert.equal(await articles.count(), 4, 'all four guide topics are peers');
+      const sizes = [];
+      const typeSizes = [];
+      for (const article of await articles.all()) {
+        const title = article.getByRole('heading', {level: 2});
+        assert.ok(await title.isVisible(), 'each guide topic has a visible title');
+        const label = await title.innerText();
+        const facts = await article.locator('dl dd').allInnerTexts();
+        assert.ok(facts.length >= 2 && facts.every(value => /[0-9]/.test(value)),
+          label + ' highlights its key measurements');
+        const sources = article.locator('a[href^="https://"]');
+        assert.ok(await sources.count() > 0, label + ' cites an external source');
+        assert.equal(await sources.count(), await sources.and(article.getByRole('link', {name: /\S/})).count(),
+          label + ' source links have accessible names');
+        const visual = article.locator('figure > :first-child');
+        await visual.scrollIntoViewIfNeeded();
+        for (const img of await article.locator('figure img').all()) {
+          await img.evaluate(image => image.decode());
+          assert.ok(await img.evaluate(image => image.naturalWidth > 0), label + ' visual loaded');
+        }
+        assert.ok(await visual.isVisible(), label + ' visual is visible');
+        const {width, height} = await visual.boundingBox();
+        assert.ok(width > 0 && height > 0, label + ' has a visible illustration');
+        sizes.push(width * height);
+        typeSizes.push(await article.evaluate(card =>
+          ['h2', 'p', 'dd', '.note-links a'].map(selector => getComputedStyle(card.querySelector(selector)).fontSize)));
+      }
+      assert.ok(Math.min(...sizes) >= Math.max(...sizes) * 0.85,
+        'guide illustrations share a similar display area: ' + sizes.join(', '));
+      for (const sizes of typeSizes) assert.deepEqual(sizes, typeSizes[0], 'topic typography is consistent');
+    }
+    async function checkGuideAnchor(p, id) {
+      await checkSection(p, 'site');
+      await p.waitForFunction(id => {
+        if (location.hash !== '#' + id) return false;
+        const target = document.getElementById(id);
+        if (!target) return false;
+        const bounds = target.getBoundingClientRect();
+        return bounds.top < innerHeight && bounds.bottom > 0;
+      }, id);
+    }
     async function checkLaunchView(p) {
       await checkSection(p, 'flight');
       await ready(p);
@@ -101,15 +144,9 @@ async function run() {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'inspect');
     await section(page, 'site').click();
     await checkSection(page, 'site');
-    assert.equal(await section(page, 'site').innerText(), 'Site & model');
+    assert.equal(await section(page, 'site').innerText(), 'Simulation guide');
     assert.equal(await page.locator('#references').isVisible(), true);
-    const imageryNotes = page.locator('details#imagery-notes');
-    if (await imageryNotes.evaluate(notes => notes.open)) await imageryNotes.locator('summary').click();
-    await imageryNotes.locator('summary').click();
-    assert.equal(await imageryNotes.evaluate(notes => notes.open), true);
-    await imageryNotes.locator('summary').focus();
-    await page.keyboard.press('Enter');
-    assert.equal(await imageryNotes.evaluate(notes => notes.open), false);
+    await checkGuide(page);
     await section(page, 'flight').click();
     await checkSection(page, 'flight');
     await page.goBack();
@@ -124,30 +161,26 @@ async function run() {
     const modelNoteLink = page.locator('#modelNoteLink');
     assert.equal(await modelNoteLink.innerText(), 'Unguided physics');
     await modelNoteLink.click();
-    await checkSection(page, 'site');
-    await page.locator('details#physics-notes[open]').waitFor({state: 'visible'});
+    await checkGuideAnchor(page, 'physics-notes');
     await page.goBack();
     await checkSection(page, 'flight');
     const notes = await context.newPage();
     await notes.goto(new URL('#references', base).href);
-    await checkSection(notes, 'site');
-    assert.equal(await notes.locator('#references').isVisible(), true);
-    await notes.goto(new URL('#physics-notes', base).href);
-    await checkSection(notes, 'site');
-    await notes.locator('details#physics-notes[open]').waitFor({state: 'visible'});
+    await checkGuideAnchor(notes, 'references');
+    for (const id of ['imagery-notes', 'recovery-notes', 'physics-notes']) {
+      await notes.goto(new URL('#' + id, base).href);
+      await checkGuideAnchor(notes, id);
+    }
     await notes.reload();
-    await checkSection(notes, 'site');
-    await notes.locator('details#physics-notes[open]').waitFor({state: 'visible'});
+    await checkGuideAnchor(notes, 'physics-notes');
     await section(notes, 'flight').click();
     await checkSection(notes, 'flight');
     await notes.goBack();
-    await checkSection(notes, 'site');
-    assert.equal(new URL(notes.url()).hash, '#physics-notes');
-    await notes.locator('details#physics-notes[open]').waitFor({state: 'visible'});
+    await checkGuideAnchor(notes, 'physics-notes');
     await notes.goForward();
     await checkSection(notes, 'flight');
     await notes.close();
-    console.log('PASS Site & model navigation, native source disclosure and direct notes links');
+    console.log('PASS Simulation guide topics, imagery, source links and direct navigation');
     console.log('PASS fresh Flight deck frames the rocket, optional Vehicle inspector sharing and back/forward navigation');
     const phone = await browser.newPage({viewport: {width: 320, height: 697}, isMobile: true, hasTouch: true});
     await phone.goto(base.href);
@@ -188,7 +221,7 @@ async function run() {
     assert.equal(await phone.locator('#vehicleCanvas').isVisible(), true);
     await section(phone, 'site').click();
     await checkSection(phone, 'site');
-    await phone.locator('#physics-notes summary').focus();
+    await checkGuide(phone);
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       'model notes fit the 320 px phone');
     await section(phone, 'flight').click();
@@ -500,8 +533,7 @@ async function run() {
     assert.deepEqual(signatures, ['Surface contact', 'Landed']);
     assert.equal(await modelNoteLink.innerText(), 'Illustrated recovery');
     await modelNoteLink.click();
-    await checkSection(page, 'site');
-    await page.locator('details#recovery-notes[open]').waitFor({state: 'visible'});
+    await checkGuideAnchor(page, 'recovery-notes');
     const watchFlight = await page.locator('#watchFlight').getAttribute('href');
     assert.equal(new URL(watchFlight, base).searchParams.get('flight'), 'illustrated');
     await page.locator('#watchFlight').click();

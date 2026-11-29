@@ -561,8 +561,6 @@ function selectSection() {
   placeShareButton();
   updateCameraStatus();
   if (target?.closest('#references')) {
-    const disclosure = target.closest('details');
-    if (disclosure) disclosure.open = true;
     target.scrollIntoView({ block: 'start' });
   } else if (!target || sections.some(([, section]) => target === section)) window.scrollTo(0, 0);
   if (!target && sectionId === 'flight' && params.get('focus') === 'world') expand($('earthPanel'));
