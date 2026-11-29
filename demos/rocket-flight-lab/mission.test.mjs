@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { boundsFor, formatTime, missionSeconds, replayFrame } from './mission/mission-clock.js';
 import {
   earthModel,
   toWorld,
@@ -12,6 +13,42 @@ import {
   landingSite,
 } from './mission/world-state.js';
 const near = (x, y, tolerance) => assert.ok(Math.abs(x - y) <= tolerance, `${x} differs from ${y}`);
+test('the recovery clock places visible events at the published PACE milestones', () => {
+  for (const [frame, elapsed] of [[0, -3], [3, 0], [16.5, 139], [17, 143], [22, 150],
+    [26, 156], [30, 196], [32, 255], [36, 346], [38, 371], [40, 418], [47, 452], [54, 620], [60, 692]]) {
+    assert.equal(replayFrame(elapsed), frame);
+    assert.equal(missionSeconds(frame), elapsed);
+    assert.equal(missionPosition(frame).seconds, elapsed);
+  }
+  assert.equal(missionPosition(replayFrame(139)).boosterLight, 0);
+  assert.equal(missionPosition(replayFrame(141)).attached, true);
+  assert.equal(missionPosition(replayFrame(143)).attached, false);
+  assert.equal(missionPosition(replayFrame(149.99)).upperLight, 0);
+  assert.ok(missionPosition(replayFrame(150.5)).upperLight > 0);
+  assert.equal(missionPosition(replayFrame(254.99)).fairing, 0);
+  assert.ok(missionPosition(replayFrame(255.5)).fairing > 0);
+  assert.equal(missionPosition(replayFrame(452)).boosterPhase, 'Landed');
+  assert.equal(missionPosition(replayFrame(620)).upperLight, 0);
+});
+
+test('scrubbing and shared links round-trip on each clock, including countdown and endpoints', () => {
+  for (const mode of ['illustrated', 'physics']) {
+    const {start, end} = boundsFor(mode);
+    assert.equal(replayFrame(start - 1, mode), 0);
+    assert.equal(replayFrame(end + 1, mode), 60);
+    let previous = -Infinity;
+    for (let tick = 0; tick <= 1200; tick++) {
+      const frame = tick / 20, elapsed = missionSeconds(frame, mode);
+      assert.ok(elapsed > previous);
+      near(replayFrame(elapsed, mode), frame, 1e-9);
+      previous = elapsed;
+    }
+  }
+  assert.equal(formatTime(-0.1), '−00:01');
+  assert.equal(formatTime(0), '00:00');
+  assert.equal(formatTime(452), '07:32');
+  assert.equal(missionSeconds(17, 'physics'), flightSeconds(17));
+});
 test('WGS 84 axes, poles, and geodetic round trips', () => {
   near(toWorld(0, 0, 0)[0], 6378137, 1e-7);
   near(toWorld(0, 90, 0)[2], -6378137, 1e-7);
@@ -142,7 +179,7 @@ test('boostback, entry and landing appear as separate burns, with a descending, 
   assert.ok(landing.boosterLight > 0);
 });
 
-test('time-compressed playback is repeatable on seek and stays above ground', () => {
+test('illustrated poses are repeatable on seek and stay above ground', () => {
   const times = Array.from({ length: 1201 }, (_, i) => i / 20);
   const forward = times.map(t => missionPosition(t));
   for (let i = times.length - 1; i >= 0; i--) {

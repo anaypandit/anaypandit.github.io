@@ -38,7 +38,8 @@ async function run() {
       }
     });
     await page.goto(base.href);
-    const ready = () => page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+    const ready = (p = page) => p.waitForFunction(() => document.getElementById('rendererStatus').hidden &&
+      !document.getElementById('worldMode').disabled);
     const section = (p, name) => p.locator('.section-nav [href="#' + name + '"]');
     async function checkSection(p, active) {
       await p.locator('#' + active).waitFor({ state: 'visible' });
@@ -49,16 +50,27 @@ async function run() {
     }
     async function checkLaunchView(p) {
       await checkSection(p, 'flight');
-      await p.waitForFunction(() => document.getElementById('worldCoords').textContent.includes('km'));
+      await ready(p);
       assert.equal(await p.locator('#earthPanel').getAttribute('aria-modal'), null);
       assert.equal(await p.locator('#worldMode').inputValue(), 'booster');
       assert.equal(await p.locator('#distanceValue').innerText(), '55 m');
       assert.deepEqual(await p.locator('[data-range][aria-pressed="true"]').evaluateAll(
         buttons => buttons.map(button => button.dataset.range)), ['55']);
       assert.equal(await p.locator('#flightMode').inputValue(), 'illustrated');
-      assert.equal(await p.locator('#missionTime').inputValue(), '0');
+      assert.equal(await p.locator('#missionTime').inputValue(), '-3');
+      assert.equal(await p.locator('#missionRate').inputValue(), '1');
     }
     await checkLaunchView(page);
+    assert.equal(await page.locator('#missionTime').getAttribute('max'), '692');
+    assert.equal(await page.locator('#endClock').innerText(), '11:32');
+    const watchLinks = await page.locator('a[href]').evaluateAll(links => links.map(link => new URL(link.href))
+      .filter(url => url.origin === location.origin && url.pathname === location.pathname && url.search)
+      .map(url => ({ href: url.href, rate: url.searchParams.get('rate') })));
+    assert.ok(watchLinks.length > 0, 'built-in watch links were found');
+    for (const link of watchLinks) {
+      assert.ok(link.rate === null || Number(link.rate) === 1, 'built-in link should run in real time: ' + link.href);
+    }
+    assert.equal(await page.locator('#worldCoords, #worldScale, #engineReadout').count(), 0);
     assert.ok(await page.evaluate(() => window.drawCounts.globeCanvas > 0));
     assert.equal(await page.evaluate(() => window.drawCounts.vehicleCanvas || 0), 0);
     await section(page, 'vehicle').click();
@@ -103,6 +115,18 @@ async function run() {
     await checkLaunchView(phone);
     const earthBounds = await phone.locator('#globeCanvas').boundingBox();
     assert.ok(earthBounds.width >= 250 && earthBounds.height >= 200 && earthBounds.y < 697);
+    const eventPicker = phone.getByRole('combobox', {name: 'Flight event'});
+    await eventPicker.selectOption({label: await eventPicker.locator('option').filter({hasText: 'Touchdown'}).innerText()});
+    assert.equal(await phone.locator('#missionTime').inputValue(), '452');
+    assert.equal(await phone.locator('#boosterState').innerText(), 'Landed');
+    await phone.getByRole('slider', {name: 'Mission time'}).focus();
+    await phone.keyboard.press('Home');
+    assert.equal(await phone.locator('#missionTime').inputValue(), '-3');
+    assert.equal(await eventPicker.evaluate(select => select.selectedIndex), 0);
+    for (const id of ['miniPlay', 'missionTime', 'chapters', 'missionRate']) {
+      const bounds = await phone.locator('#' + id).boundingBox();
+      assert.ok(bounds && bounds.width > 0 && bounds.x >= 0 && bounds.x + bounds.width <= 321, '320px timeline fits ' + id);
+    }
     await section(phone, 'vehicle').click();
     await checkSection(phone, 'vehicle');
     await phone.waitForFunction(() => !document.getElementById('detailFocus').disabled &&
@@ -138,17 +162,17 @@ async function run() {
     await oldSession.goto(base.href);
     await checkLaunchView(oldSession);
     assert.equal(await oldSession.locator('#paths').getAttribute('aria-pressed'), 'false');
-    assert.equal(await oldSession.locator('#missionRate').inputValue(), '2');
     await oldSession.goto(new URL('?flight=physics', base).href);
     await checkSection(oldSession, 'flight');
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
     assert.equal(await oldSession.locator('#flightMode').inputValue(), 'physics');
-    assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), 60);
+    assert.equal(await oldSession.locator('#missionTime').inputValue(), await oldSession.locator('#missionTime').getAttribute('max'));
     assert.equal(await oldSession.locator('#worldMode').inputValue(), 'upper');
+    assert.equal(await oldSession.locator('#missionRate').inputValue(), '1', 'legacy saved physics speed is ignored');
     await oldSession.goto(new URL('?flight=unknown', base).href);
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
     assert.equal(await oldSession.locator('#flightMode').inputValue(), 'illustrated');
-    assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), 0);
+    assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), -3);
     await oldSession.addInitScript(() => {
       if (!location.search) localStorage.setItem('rfl-meridian-session-3-illustrated',
         JSON.stringify({ time: 0, worldMode: 'booster', earthPose: [-0.5, 0.29, 17500000], openingOverview: true }));
@@ -159,18 +183,33 @@ async function run() {
     await oldSession.waitForFunction(() => document.querySelector('[data-range="24000000"]').getAttribute('aria-pressed') === 'true');
     assert.match(await oldSession.locator('#distanceValue').innerText(), /24,000 km/);
     await oldSession.close();
-    const returning = await browser.newPage();
+    const returning = await browser.newPage({
+      storageState: { cookies: [], origins: [{ origin: base.origin, localStorage: [{
+        name: 'rfl-meridian-session-3-illustrated', value: JSON.stringify({ rate: 64 }),
+      }] }] },
+    });
     await returning.goto(new URL('?camera=site&range=250000&at=0', base).href);
-    await returning.waitForFunction(() => document.getElementById('worldCoords').textContent.includes('km'));
+    await ready(returning);
     assert.equal(await returning.locator('#worldMode').inputValue(), 'site');
     assert.equal(await returning.locator('#distanceValue').textContent(), '250 km');
+    assert.equal(await returning.locator('#missionRate').inputValue(), '1', 'saved 64× does not override normal entry');
+    await returning.locator('#missionRate').selectOption('64');
+    await returning.reload();
+    await ready(returning);
+    assert.equal(await returning.locator('#missionRate').inputValue(), '1', 'reloading after a manual 64× selection starts at 1×');
+    for (const explicitRate of ['0.5', '16']) {
+      await returning.goto(new URL('?rate=' + explicitRate, base).href);
+      await ready(returning);
+      assert.equal(await returning.locator('#missionRate').inputValue(), explicitRate, 'an explicit custom speed link is honored');
+    }
     await returning.goto(base.href);
     await checkLaunchView(returning);
     await returning.close();
     console.log('PASS migrated launch overview and impact sessions, independent experiment progress and explicit Earth link');
     const coast = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await coast.goto(new URL('?flight=illustrated&at=17&camera=site&earthPose=0,0.28,155000&paths=1', base).href);
-    await coast.waitForFunction(() => document.getElementById('worldCoords').textContent.includes('km'));
+    await ready(coast);
+    assert.equal(await coast.locator('#missionTime').inputValue(), '143', 'legacy separation link opens at T+02:23');
     const pathPixels = await coast.evaluate(() => {
       const canvas = document.getElementById('globeCanvas'), gl = canvas.getContext('webgl2');
       const paths = document.getElementById('paths'), timeline = document.getElementById('missionTime');
@@ -194,11 +233,37 @@ async function run() {
     console.log('PASS regional trajectory visible on the real Earth canvas at', pathPixels, 'pixels');
     const canvas = await page.locator('#globeCanvas').elementHandle();
     await checkLaunchView(page);
-    await page.locator('#playMission').click();
-    await page.waitForFunction(() => document.getElementById('distanceValue').textContent === '55 m' &&
-      Number(document.getElementById('missionTime').value) > 0);
-    await page.locator('#playMission').click();
-    await page.locator('#chapters button').first().click();
+    for (const rate of [1, 4]) {
+      await page.locator('#missionRate').selectOption(String(rate));
+      const measured = await page.evaluate(async () => {
+        const scrubber = document.getElementById('missionTime'), play = document.getElementById('playMission');
+        const nextFrame = () => new Promise(requestAnimationFrame);
+        play.click();
+        const wallStart = await nextFrame(), missionStart = Number(scrubber.value);
+        let now;
+        do { now = await nextFrame(); } while (now - wallStart < 1100);
+        const missionDelta = Number(scrubber.value) - missionStart;
+        play.click();
+        return { wallDelta: (now - wallStart) / 1000, missionDelta, step: Number(scrubber.step) };
+      });
+      assert.ok(Math.abs(measured.missionDelta - rate * measured.wallDelta) <= measured.step + 0.1,
+        rate + '× should run at the advertised speed: ' + JSON.stringify(measured));
+    }
+    await page.locator('#missionRate').selectOption('1');
+    await page.locator('#chapters').selectOption({index: 0});
+    assert.equal(await page.locator('#distanceValue').innerText(), '55 m');
+    for (const [name, seconds, stamp] of [
+      ['Separation', 143, '02:23'], ['Boostback', 156, '02:36'], ['Entry burn', 346, '05:46'],
+      ['Landing burn', 418, '06:58'], ['Touchdown', 452, '07:32'], ['Coast', 620, '10:20'],
+    ]) {
+      const option = page.locator('#chapters option').filter({hasText: name});
+      assert.ok((await option.innerText()).includes(stamp));
+      await page.locator('#chapters').selectOption(await option.getAttribute('value'));
+      assert.equal(Number(await page.locator('#missionTime').inputValue()), seconds);
+      assert.equal(await page.locator('#missionClock').innerText(), stamp);
+    }
+    await page.locator('#chapters').selectOption({index: 0});
+    console.log('PASS normal and accelerated mission clocks against elapsed wall time');
     assert.equal(await flight.inputValue(), 'illustrated', 'main Play follows the recovery stack');
     const propulsion = await page.evaluate(async () => {
       const { buildVehicle } = await import('./mission/vehicle.js');
@@ -236,8 +301,9 @@ async function run() {
     await page.locator('#globeCanvas').scrollIntoViewIfNeeded();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     console.log('PASS one centered nozzle mesh and independently firing plume per stage');
-    async function visibleExhaust(time) {
+    async function visibleExhaust({frame, mode}) {
       const { Scene, Vector3 } = await import('./vendor/three.module.min.js');
+      const { missionSeconds } = await import('./mission/mission-clock.js');
       const timeline = document.getElementById('missionTime');
       const seek = value => {
         timeline.value = value;
@@ -251,7 +317,7 @@ async function run() {
         return beforeRender.apply(this, arguments);
       };
       try {
-        seek(time);
+        seek(missionSeconds(frame, mode));
       } finally {
         Scene.prototype.onBeforeRender = beforeRender;
       }
@@ -279,12 +345,12 @@ async function run() {
         if (Math.hypot(pixel % size - half, Math.floor(pixel / size) - half) > half) continue;
         if (Math.max(on[i] - off[i], on[i + 1] - off[i + 1], on[i + 2] - off[i + 2]) > 20) count++;
       }
-      seek(0);
+      seek(Number(timeline.min));
       return count;
     }
     for (const [mode, time] of [['illustrated', 27.4], ['illustrated', 36.6], ['illustrated', 44.1], ['physics', 23.9]]) {
       await flight.selectOption(mode);
-      const lit = await page.evaluate(visibleExhaust, time);
+      const lit = await page.evaluate(visibleExhaust, { frame: time, mode });
       assert.ok(lit >= 6, mode + ' exhaust must brighten pixels next to the nozzle at ' + time + ', got ' + lit);
       console.log('PASS', mode, 'engine plume at', time, 'with', lit, 'brightened nozzle pixels');
     }
@@ -297,7 +363,6 @@ async function run() {
         (range) => document.querySelector('[data-range="' + range + '"]').getAttribute('aria-pressed') === 'true',
         metres,
       );
-      assert.match(await page.locator('#worldScale').innerText(), /1:1/);
       distances.push(Number(await page.locator('#distanceRange').inputValue()));
     }
     assert.deepEqual(distances, [...new Set(distances)].sort((a, b) => a - b));
@@ -310,28 +375,29 @@ async function run() {
           el.dispatchEvent(new Event(event));
         };
         const targets = ['booster', 'upper', 'site'];
-        const chapters = [...get('chapters').querySelectorAll('button')];
-        const displayedStarts = chapters.map(button => {
-          const match = / at ([\d.]+) seconds$/.exec(button.getAttribute('aria-label'));
-          if (!match) throw new Error('Missing chapter seek time: ' + button.textContent);
-          return Number(match[1]);
-        });
-        const chapterStarts = get('flightMode').value === 'physics'
-          ? (await import('./mission/free-flight.js')).freeFlightChapters.map(chapter => chapter[0])
-          : [0, 3, 17, 20, 26, 36, 40, 47, 54];
-        if (chapters.length !== chapterStarts.length || displayedStarts.some((start, i) => Math.abs(start - chapterStarts[i]) > 0.011)) {
-          throw new Error('Chapter controls differ from the selected flight');
+        const mode = get('flightMode').value;
+        const { missionSeconds } = await import('./mission/mission-clock.js');
+        const chapters = get('chapters'), scrubber = get('missionTime');
+        const chapterStarts = mode === 'physics'
+          ? (await import('./mission/free-flight.js')).freeFlightChapters.map(([frame]) => missionSeconds(frame, mode))
+          : [-3, 0, 143, 156, 346, 418, 452, 620];
+        const optionTimes = [...chapters.options].map(option => missionSeconds(Number(option.value), mode));
+        if (chapterStarts.some(start => !optionTimes.some(at => Math.abs(at - start) < 0.01)) ||
+            optionTimes.some((start, i) => i > 0 && start <= optionTimes[i - 1])) {
+          throw new Error('Mission event picker differs from the flight schedule');
         }
+        const min = Number(scrubber.min), max = Number(scrubber.max), step = Number(scrubber.step);
+        const ticks = Math.floor((max - min) / step) + 1;
         let mismatch = 0;
         for (let i = 0; i < 300; i++) {
-          const t = ((i * 1999) % 6001) / 100;
+          const t = min + ((i * 19997) % ticks) * step;
           change(get('worldMode'), targets[i % targets.length], 'change');
           change(get('distanceRange'), (i * 41) % 1001, 'input');
           change(get('missionTime'), t, 'input');
           const actual = Number(get('missionTime').value);
           if (
             Math.abs(t - actual) > 0.03 ||
-            !chapters[chapterStarts.findLastIndex((s) => actual >= s)].hasAttribute('aria-current')
+            chapters.selectedIndex !== optionTimes.findLastIndex(start => actual + 1e-7 >= start)
           )
             mismatch++;
           if (i % 5 === 4) await new Promise(requestAnimationFrame);
@@ -349,45 +415,41 @@ async function run() {
           : (await import('./mission/world-state.js')).missionPosition;
         const target = document.getElementById('worldMode');
         const scrubber = document.getElementById('missionTime');
-        const badge = document.getElementById('engineReadout');
+        const { missionSeconds, replayFrame } = await import('./mission/mission-clock.js');
         const inconsistent = [];
         for (const time of [0, 8, 17.1, 20, 26.25, 32, 35.9, 36.6, 38.5, 40.3, 46, 47, 55]) {
-          const state = sample(time);
           for (const camera of ['booster', 'upper']) {
             target.value = camera;
             target.dispatchEvent(new Event('change'));
-            scrubber.value = time;
+            scrubber.value = missionSeconds(time, mode);
             scrubber.dispatchEvent(new Event('input'));
-            const upper = camera === 'upper' && !state.attached;
-            const phase = upper ? state.upperPhase : state.boosterPhase;
-            const firing = (upper ? state.upperLight : state.boosterLight) > 0;
+            const state = sample(replayFrame(Number(scrubber.value), mode));
             if (document.getElementById('boosterState').textContent !== state.boosterPhase ||
-                document.getElementById('upperState').textContent !== state.upperPhase ||
-                badge.textContent !== (upper ? 'S2' : 'S1') + ' · ' + phase ||
-                badge.classList.contains('firing') !== firing) {
+                document.getElementById('upperState').textContent !== state.upperPhase) {
               inconsistent.push({ time, camera });
             }
           }
         }
         return inconsistent;
       }, mode);
-      assert.deepEqual(inconsistentLabels, [], mode + ' stage and engine readouts match the active flight');
+      assert.deepEqual(inconsistentLabels, [], mode + ' flight status matches both stages');
       await page.locator('#worldMode').selectOption('booster');
-      await page.locator('#chapters button').last().click();
+      await page.locator('#chapters').selectOption({ index: await page.locator('#chapters option').count() - 1 });
       await page.locator('#globeCanvas').scrollIntoViewIfNeeded();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      signatures.push(await page.locator('#worldCoords').innerText());
+      signatures.push(await page.locator('#boosterState').innerText());
       const current = await page.locator('#missionTime').inputValue();
       await page.locator('#shareView').click();
       await page.waitForFunction(async expected =>
         (await navigator.clipboard.readText()).includes('flight=' + expected), mode);
       const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
       assert.equal(url.searchParams.get('flight'), mode);
-      assert.ok(Math.abs(Number(url.searchParams.get('at')) - Number(current)) <= 0.031);
+      assert.equal(url.searchParams.has('at'), false);
+      assert.ok(url.searchParams.has('met') && Math.abs(Number(url.searchParams.get('met')) - Number(current)) <= 0.031);
       assert.equal(await canvas.evaluate(c => c === document.getElementById('globeCanvas')), true);
       console.log('PASS', mode, '300 timeline seeks, 300 target selections, 300 distance changes and explicit sharing');
     }
-    assert.notEqual(signatures[0], signatures[1], 'free-flight and illustrated end positions must differ');
+    assert.deepEqual(signatures, ['Surface contact', 'Landed']);
     await page.locator('#references summary').click();
     const watchFlight = await page.locator('#watchFlight').getAttribute('href');
     assert.equal(new URL(watchFlight, base).searchParams.get('flight'), 'illustrated');
@@ -401,7 +463,8 @@ async function run() {
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     const recoveryCanvas = await page.locator('#globeCanvas').elementHandle();
     assert.equal(await flight.inputValue(), 'illustrated');
-    await page.waitForFunction(() => Number(document.querySelector('#missionTime').value) >= 17.3);
+    const legacyStart = await page.evaluate(async () => (await import('./mission/mission-clock.js')).missionSeconds(15));
+    await page.waitForFunction(start => Number(document.querySelector('#missionTime').value) > start, legacyStart);
     assert.equal(await page.locator('#worldMode').inputValue(), 'booster');
     assert.equal(await page.locator('#distanceValue').innerText(), '75 m');
     assert.equal(await recoveryCanvas.evaluate(canvas => canvas === document.getElementById('globeCanvas')), true);
@@ -411,6 +474,12 @@ async function run() {
     await ready();
     assert.equal(await flight.inputValue(), 'illustrated');
     assert.match(await page.locator('#chapterTitle').innerText(), /touchdown/i);
+    assert.equal(await page.locator('#missionTime').inputValue(), '452');
+    assert.match(await page.locator('#missionClock').innerText(), /07:32/);
+    await page.goto(new URL('?flight=illustrated&camera=site&met=452', base).href);
+    await ready();
+    assert.equal(await page.locator('#boosterState').innerText(), 'Landed');
+    assert.match(await page.locator('#missionClock').innerText(), /07:32/);
     await page.goto(new URL('?flight=physics&camera=site&at=47', base).href);
     await ready();
     assert.equal(await flight.inputValue(), 'physics');
@@ -441,36 +510,45 @@ async function run() {
     assert.equal(await page.locator('#vehiclePanel').isVisible(), true);
     assert.equal(await page.locator('#vehicle').isVisible(), true);
     await page.locator('.section-nav [href="#flight"]').click();
-    await page.locator('#chapters button').first().click();
+    await page.locator('#chapters').selectOption({index: 0});
     await page.locator('[data-expand="earthPanel"]').click();
     await page.locator('#worldMode').selectOption('booster');
     await page.locator('[data-range="55"]').click();
-    await page.locator('#missionRate').selectOption('4');
+    await page.locator('#missionRate').selectOption('64');
     await page.waitForTimeout(250);
     const hiddenStart = await page.evaluate(() => window.drawCounts.vehicleCanvas || 0);
     for (const mode of ['illustrated', 'illustrated', 'physics']) {
       await flight.selectOption(mode);
+      await page.locator('#chapters').selectOption({index: 0});
       await page.locator('#miniPlay').click();
       await page.waitForFunction(() => {
         const elapsed = Number(document.getElementById('missionTime').value);
-        return elapsed > 0 && elapsed < 17 && document.getElementById('upperState').textContent === 'Attached';
+        return elapsed > 0 && document.getElementById('upperState').textContent === 'Attached';
       });
       if (mode === 'illustrated') {
         await page.waitForFunction(() => document.getElementById('boosterState').textContent === 'Landed',
           null, { timeout: 30000 });
         const touchdown = await page.evaluate(async () => {
-          const { landingSite } = await import('./mission/world-state.js');
-          const fix = document.getElementById('worldCoords').textContent;
-          return {
-            time: Number(document.getElementById('missionTime').value),
-            atPad: fix.includes(landingSite.lat.toFixed(5) + '°N') &&
-              fix.includes(Math.abs(landingSite.lon).toFixed(5) + '°W') && fix.includes('0.00 km'),
-            firing: document.getElementById('engineReadout').classList.contains('firing'),
-          };
+          const { Scene, Vector3 } = await import('./vendor/three.module.min.js');
+          const previous = Scene.prototype.onBeforeRender;
+          return new Promise(resolve => {
+            Scene.prototype.onBeforeRender = function(renderer, scene, camera) {
+              previous.apply(this, arguments);
+              if (renderer.domElement.id !== 'globeCanvas') return;
+              Scene.prototype.onBeforeRender = previous;
+              const plumes = scene.getObjectsByProperty('name', 'Engine plume').filter(mesh =>
+                mesh.getWorldPosition(new Vector3()).distanceTo(camera.position) < 100);
+              resolve({
+                time: Number(document.getElementById('missionTime').value),
+                atPad: !document.getElementById('landingLabel').hidden,
+                plumeVisibility: plumes.map(mesh => mesh.visible),
+              });
+            };
+          });
         });
-        assert.ok(touchdown.time >= 47 && touchdown.time <= 60);
+        assert.ok(touchdown.time >= 452 && touchdown.time <= 692);
         assert.equal(touchdown.atPad, true, 'booster camera shows the separate landing pad');
-        assert.equal(touchdown.firing, false, 'booster shuts down at touchdown');
+        assert.deepEqual(touchdown.plumeVisibility, [false], 'landed booster has one extinguished plume');
       }
       await page.waitForFunction(
         () => document.querySelector('#miniPlay').getAttribute('aria-label') === 'Replay mission',
@@ -480,7 +558,7 @@ async function run() {
     }
     const hiddenEnd = await page.evaluate(() => window.drawCounts.vehicleCanvas || 0);
     assert.equal(hiddenEnd, hiddenStart);
-    console.log('PASS two complete pad recoveries and the full unguided flight at 4× with the hidden studio idle');
+    console.log('PASS two complete pad recoveries and the full unguided flight at 64× with the hidden studio idle');
     await page.keyboard.press('Escape');
     for (let i = 0; i < 3; i++) {
       const ids = i % 2 ? ['globeCanvas', 'vehicleCanvas'] : ['vehicleCanvas', 'globeCanvas'];
@@ -495,15 +573,15 @@ async function run() {
       await page.waitForFunction(() => document.querySelector('#worldMode').disabled);
       const mode = i === 0 ? 'physics' : 'illustrated';
       await flight.selectOption(mode);
-      const chapterButtons = page.locator('#chapters button');
-      const lastChapter = await chapterButtons.count() - 1;
+      const chapterSelect = page.locator('#chapters');
+      const lastChapter = await chapterSelect.locator('option').count() - 1;
       let image;
       if (mode === 'illustrated') {
-        const chapter = i === 1 ? 'Entry burn at 36' : 'Touchdown at 47';
-        await page.getByRole('button', { name: 'Seek to ' + chapter + ' seconds' }).click();
+        const chapter = i === 1 ? 'Entry burn' : 'Touchdown';
+        await chapterSelect.selectOption(await chapterSelect.locator('option').filter({hasText: chapter}).getAttribute('value'));
         image = i === 1 ? 'phase-entry.webp' : 'phase-6.webp';
       } else {
-        await chapterButtons.nth(lastChapter).click();
+        await chapterSelect.selectOption({index: lastChapter});
         image = 'physics-phase-' + lastChapter + '.webp';
       }
       await page.waitForFunction(filename =>

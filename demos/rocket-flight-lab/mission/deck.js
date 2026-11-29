@@ -1,6 +1,7 @@
 import { createGlobe, cameraLimits } from './globe.js';
 import { createVehicleCamera } from './vehicle-camera.js';
 import { missionPosition } from './world-state.js';
+import { missionSeconds, replayFrame, boundsFor, formatTime } from './mission-clock.js';
 import { freeFlightPosition, freeFlightChapters } from './free-flight.js';
 const $ = (id) => document.getElementById(id);
 const sections = [...document.querySelectorAll('.section-nav a')].map(link => [link, document.querySelector(link.hash)]);
@@ -69,6 +70,11 @@ const illustratedChapters = [
     'phase-7',
   ],
 ];
+const coastNotes = {
+  'Main engine cutoff': ['Main engine cutoff', 'The first-stage engine is off. Both stages are still joined until separation.', 'first-cutoff'],
+  'Return coast': ['Coasting toward the Cape', 'Boostback is complete. The booster coasts toward atmospheric entry while the upper stage continues downrange.', 'return-coast'],
+  'Atmospheric descent': ['Atmospheric descent', 'The entry burn is complete. The booster descends on its grid fins before the final engine relight.', 'atmospheric-descent'],
+};
 const params = new URLSearchParams(location.search);
 let flightMode = params.get('flight') === 'physics' ? 'physics' : 'illustrated';
 const sessionKey = mode => 'rfl-meridian-session-3-' + mode;
@@ -84,12 +90,13 @@ function restoreFlight(mode) {
   if (current) return current;
   const legacy = readSession('rfl-meridian-session-2') ?? {};
   if (legacy.flightMode === mode) return legacy;
-  const { rate, paths, detail, exploded } = legacy;
-  return { rate, paths, detail, exploded };
+  const { paths, detail, exploded } = legacy;
+  return { paths, detail, exploded };
 }
 const saved = restoreFlight(flightMode);
-let time = Number.isFinite(saved.time) ? Math.min(60, Math.max(0, saved.time)) : 0,
-  rate = [0.5, 1, 2, 4].includes(saved.rate) ? saved.rate : 1;
+const rates = [...$('missionRate').options].map(option => Number(option.value));
+let time = Number.isFinite(saved.time) ? Math.min(60, Math.max(0, saved.time)) : 0;
+let rate = 1;
 let showPaths = saved.paths !== false,
   exploded = saved.exploded === true;
 let playing = false,
@@ -101,11 +108,17 @@ let playing = false,
   vehicle,
   expanded = null;
 let globeReady, vehicleReady;
-const clock = (n) => '00:' + String(Math.floor(n)).padStart(2, '0');
-const replayClock = (n) => (n >= 60 ? '01:00' : clock(n));
 const at = params.get('at');
+const met = params.get('met');
 let chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
 if (at !== null && at !== '' && Number.isFinite(+at)) time = Math.max(0, Math.min(60, +at));
+let elapsed = missionSeconds(time, flightMode);
+function setElapsed(seconds) {
+  const { start, end } = boundsFor(flightMode);
+  elapsed = Math.max(start, Math.min(end, seconds));
+  time = replayFrame(elapsed, flightMode);
+}
+if (met !== null && met !== '' && Number.isFinite(+met)) setElapsed(+met);
 const cameras = {};
 const detailNames = ['stack', 'payload', 'joint', 'gear', 'aft'];
 const aftPose = [0, 0.03, 1.15];
@@ -113,7 +126,7 @@ let detail = detailNames.includes(saved.detail) ? saved.detail : 'stack';
 if (detailNames.includes(params.get('detail'))) detail = params.get('detail');
 if (params.has('explode')) exploded = params.get('explode') === '1';
 if (params.has('paths')) showPaths = params.get('paths') === '1';
-if ([0.5, 1, 2, 4].includes(Number(params.get('rate')))) rate = Number(params.get('rate'));
+if (rates.includes(Number(params.get('rate')))) rate = Number(params.get('rate'));
 const loading = new Set(),
   lost = new Set();
 const inView = { vehicle: true, globe: true };
@@ -122,7 +135,7 @@ function canDraw(kind) {
   if (expanded) return expanded.id === (kind === 'globe' ? 'earthPanel' : 'vehiclePanel');
   return !$(kind === 'globe' ? 'flight' : 'vehicle').hidden;
 }
-const hasCameraLink = ['camera', 'at', 'play', 'focus', 'earthPose', 'range', 'mode'].some(key => params.has(key));
+const hasCameraLink = ['camera', 'at', 'met', 'play', 'focus', 'earthPose', 'range', 'mode'].some(key => params.has(key));
 // An explicit flight-mode link may resume that flight's camera. The home page
 // always starts with the Vehicle framing, including visits from older sessions.
 const resumeCamera = ['physics', 'illustrated'].includes(params.get('flight')) && !hasCameraLink && saved.openingOverview !== true;
@@ -136,7 +149,7 @@ function persist() {
     const pose = globe?.orbit.state;
     localStorage.setItem(
       sessionKey(flightMode),
-      JSON.stringify({ time, rate, worldMode, detail, exploded, flightMode, paths: showPaths,
+      JSON.stringify({ time, worldMode, detail, exploded, flightMode, paths: showPaths,
         earthPose: pose ? [pose.yaw, pose.pitch, pose.distance] : resumeCamera ? savedPose : null }),
     );
   } catch {}
@@ -172,11 +185,6 @@ function draw() {
         label.style.setProperty('--label-shift', anchor.shiftX + 'px');
       }
     }
-    const p = earth.position, precision = p.h < 5000 ? 5 : 2;
-    $('worldCoords').textContent = Math.abs(p.lat).toFixed(precision) + '°' + (p.lat < 0 ? 'S' : 'N')
-      + '  ' + Math.abs(p.lon).toFixed(precision) + '°' + (p.lon < 0 ? 'W' : 'E')
-      + '  ·  ' + (p.h / 1000).toFixed(2) + ' km';
-    $('worldScale').textContent = 'WGS 84 · 1:1 scale';
     const distance = earth.distance;
     const formatted = distance >= 1000
       ? (distance / 1000).toLocaleString('en-US', { maximumFractionDigits: distance < 10000 ? 1 : 0 }) + ' km'
@@ -193,35 +201,31 @@ function draw() {
   }
   $('worldCameraTag').textContent = worldMode === 'site' ? 'CAPE CANAVERAL / SITE' : time < 17 ? 'MERIDIAN / STACK' : worldMode === 'booster' ? 'MERIDIAN / BOOSTER' : 'MERIDIAN / UPPER STAGE';
   if (canDraw('vehicle')) vehicle?.render(time, 'hangar', exploded, detail);
-  const elapsed = Math.floor(state.seconds);
-  $('flightElapsed').textContent = String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0');
-  $('missionTime').value = time;
-  $('missionTime').style.setProperty('--played', (time / 60) * 100 + '%');
-  $('missionClock').textContent = replayClock(time);
-  $('missionTime').setAttribute('aria-valuetext', time.toFixed(1) + ' seconds of replay');
+  const stamp = formatTime(elapsed), { start, end } = boundsFor(flightMode);
+  $('clockPrefix').textContent = elapsed < 0 ? 'T−' : 'T+';
+  $('flightElapsed').textContent = stamp.replace('−', '');
+  $('missionTime').value = elapsed;
+  $('missionTime').style.setProperty('--played', ((elapsed - start) / (end - start)) * 100 + '%');
+  $('missionClock').textContent = stamp;
+  $('missionTime').setAttribute('aria-valuetext', stamp.replace('−', '') + (elapsed < 0 ? ' before liftoff' : ' after liftoff'));
   let next = 0;
   chapters.forEach(([start], i) => {
     if (time >= start) next = i;
   });
   if (chapter !== next) {
     chapter = next;
-    const buttons = [...$('chapters').children];
-    buttons.forEach((b, i) => {
-      if (i === chapter) b.setAttribute('aria-current', 'step');
-      else b.removeAttribute('aria-current');
-    });
-    revealChapter();
-    $('chapterTitle').textContent = chapters[chapter][2];
-    $('chapterNote').textContent = chapters[chapter][3];
+    $('chapters').selectedIndex = chapter;
+  }
+  const coast = flightMode === 'illustrated' ? coastNotes[state.boosterPhase] : undefined;
+  const title = coast?.[0] ?? chapters[chapter][2];
+  const note = coast?.[1] ?? chapters[chapter][3];
+  if ($('chapterNote').textContent !== note) {
+    $('chapterTitle').textContent = title;
+    $('chapterNote').textContent = note;
   }
   $('boosterState').textContent = state.boosterPhase;
   $('upperState').textContent = state.upperPhase;
   $('recoveryLink').hidden = flightMode !== 'physics' || !state.booster.grounded;
-  const focusUpper = worldMode === 'upper' && !state.attached;
-  const firing = (focusUpper ? state.upperLight : state.boosterLight) > 0;
-  const engine = $('engineReadout');
-  engine.textContent = (focusUpper ? 'S2' : 'S1') + ' · ' + (focusUpper ? state.upperPhase : state.boosterPhase);
-  engine.classList.toggle('firing', firing);
   $('vehicleState').textContent = exploded ? 'Exploded assembly' : 'Assembled vehicle';
   const hideDetails = !vehicle || lost.has('vehicle');
   document.querySelector('.hangar-tools').hidden = hideDetails;
@@ -230,7 +234,7 @@ function draw() {
   document.querySelector('.map-legend').hidden = !showPaths || !earth || earth.distance < 1000 || (time < 3 && earth.distance > 4e6);
   $('paths').setAttribute('aria-pressed', String(showPaths));
   if (!$('flight').hidden && (!globe || lost.has('globe'))) {
-    const poster = flightMode === 'physics' ? 'physics-phase-' + chapter : illustratedChapters[chapter][4];
+    const poster = flightMode === 'physics' ? 'physics-phase-' + chapter : coast?.[2] ?? illustratedChapters[chapter][4];
     $('globeCanvas').style.backgroundImage = 'url("assets/posters/' + poster + '.webp")';
   }
 }
@@ -252,9 +256,9 @@ function pause() {
   updatePlay();
   persist();
 }
-function seek(t) {
+function seek(seconds) {
   pause();
-  time = Math.min(60, Math.max(0, t));
+  setElapsed(seconds);
   draw();
   updatePlay();
   persist();
@@ -264,14 +268,14 @@ function toggle() {
     pause();
     return;
   }
-  if (time >= 60) time = 0;
+  if (time >= 60) setElapsed(boundsFor(flightMode).start);
   if (expanded === $('vehiclePanel')) expand(expanded);
   playing = true;
   last = performance.now();
   updatePlay();
   function tick(now) {
     if (!playing) return;
-    time = Math.min(60, time + ((now - last) / 1000) * rate);
+    setElapsed(elapsed + ((now - last) / 1000) * rate);
     last = now;
     draw();
     if (time >= 60) pause();
@@ -279,39 +283,30 @@ function toggle() {
   }
   frame = requestAnimationFrame(tick);
 }
-function revealChapter() {
-  const rail = $('chapters');
-  const button = rail.children[chapter];
-  if (!button || rail.scrollWidth <= rail.clientWidth) return;
-  const bounds = rail.getBoundingClientRect(), item = button.getBoundingClientRect();
-  if (item.left < bounds.left) rail.scrollLeft += item.left - bounds.left;
-  else if (item.right > bounds.right) rail.scrollLeft += item.right - bounds.right;
-}
 function buildChapters() {
   chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
   chapter = -1;
+  const { start, end } = boundsFor(flightMode);
+  $('missionTime').min = start;
+  $('missionTime').max = end;
+  $('endClock').textContent = formatTime(end);
   $('chapters').replaceChildren();
-  $('chapters').style.setProperty('--chapter-count', chapters.length);
   for (const [t, name] of chapters) {
-    const b = document.createElement('button');
-    const stamp = document.createElement('small');
-    stamp.textContent = replayClock(t);
-    b.append(stamp, name);
-    b.setAttribute('aria-label', 'Seek to ' + name + ' at ' + Number(t.toFixed(2)) + ' seconds');
-    b.onclick = () => {
-      if (expanded === $('vehiclePanel')) expand(expanded);
-      seek(t);
-    };
-    $('chapters').append(b);
+    const stamp = formatTime(missionSeconds(t, flightMode));
+    const estimate = flightMode === 'illustrated' && name === 'Turnaround' ? '≈' : '';
+    $('chapters').add(new Option(name + ' · ' + estimate + stamp, String(t)));
   }
 }
+$('chapters').onchange = () => seek(missionSeconds(Number($('chapters').value), flightMode));
 buildChapters();
 $('flightMode').value = flightMode;
 $('flightMode').onchange = (e) => {
   pause();
   flightMode = e.target.value;
+  elapsed = missionSeconds(time, flightMode);
   const url = new URL(location.href);
   url.searchParams.set('flight', flightMode);
+  if (url.searchParams.has('met')) url.searchParams.set('met', String(Number(elapsed.toFixed(8))));
   url.searchParams.delete('play');
   history.replaceState(null, '', url);
   buildChapters();
@@ -335,9 +330,14 @@ $('worldMode').onchange = (e) => {
 $('missionRate').value = rate;
 $('playMission').onclick = $('miniPlay').onclick = $('quickPlay').onclick = toggle;
 $('missionTime').oninput = (e) => seek(+e.target.value);
+$('missionTime').onkeydown = e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  const step = e.shiftKey ? 10 : 1;
+  seek(elapsed + (e.key === 'ArrowLeft' ? -step : step));
+};
 $('missionRate').onchange = (e) => {
   rate = +e.target.value;
-  persist();
 };
 $('paths').onclick = () => {
   showPaths = !showPaths;
@@ -459,7 +459,6 @@ function expand(panel) {
   }
   placeShareButton();
   updateCameraStatus();
-  revealChapter();
 }
 document
   .querySelectorAll('[data-expand]')
@@ -483,7 +482,7 @@ $('shareView').onclick = async () => {
   url.hash = '';
   url.searchParams.set('camera', worldMode);
   url.searchParams.set('flight', flightMode);
-  url.searchParams.set('at', time.toFixed(2));
+  url.searchParams.set('met', String(Number(elapsed.toFixed(8))));
   if (expanded === $('vehiclePanel')) url.searchParams.set('mode', 'hangar');
   url.searchParams.set('detail', detail);
   url.searchParams.set('explode', exploded ? '1' : '0');
@@ -566,8 +565,6 @@ function updateCameraStatus() {
     $('worldCameraTag').parentElement.hidden = false;
     $('geoLabel').hidden = true;
     for (const [, label] of siteLabels) label.hidden = true;
-    $('worldCoords').textContent = '';
-    $('worldScale').textContent = loading.has('globe') ? 'Loading Earth…' : 'Chapter still';
   }
   const studio = expanded === $('vehiclePanel') || !$('vehicle').hidden;
   const active = studio ? vehicleActive : globeActive;

@@ -344,22 +344,6 @@
 .distance-presets button:hover { color: white; background: #36454a; }
 .distance-presets button[aria-pressed=true] { color: #101b1e; background: #e7e8e0; }
 
-.world-readout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 3px 12px;
-  padding: 9px 16px;
-  border-top: 1px solid #2d393c;
-  color: #c0ccce;
-  background: #101a1d;
-  font: .67rem/1.4 var(--mono, monospace);
-}
-
-#engineReadout { color: #edf0e9; }
-#engineReadout.firing { color: var(--lens-amber); }
-
 .renderer-status {
   margin: 7px 2px;
   color: var(--muted, #555f59);
@@ -382,7 +366,6 @@
 body:has(.view-panel.expanded) { overflow: hidden; }
 .view-panel.expanded .mission-view { flex: 1 0 132px; height: auto; }
 .view-panel.expanded > :not(.mission-view) { flex-shrink: 0; }
-.view-panel.expanded .timeline-panel { color: var(--ink, #19211f); }
 
 .vehicle-window { background: #79888d; }
 .mission-view .scene-caption { left: 20px; bottom: 21px; padding: 7px 11px; border-radius: 4px; background: #10191de6; color: #fff; }
@@ -411,7 +394,6 @@ body:has(.view-panel.expanded) { overflow: hidden; }
   .distance-tools input { grid-column: 2; grid-row: 1; }
   .distance-presets { grid-column: 1 / -1; grid-row: 2; }
   .distance-presets button { flex: 1; }
-  .world-readout { padding: 7px 10px; font-size: .59rem; }
   .vehicle-window:has(.hangar-tools:not([hidden])) { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; background: #121c20; }
   .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption { position: static; display: flex; align-items: center; gap: 7px; padding: 4px 11px 0; background: transparent; }
   .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption strong { font-size: .85rem; }
@@ -422,7 +404,6 @@ body:has(.view-panel.expanded) { overflow: hidden; }
   .view-panel.expanded > .panel-head { padding-block: 3px; }
   .view-panel.expanded .distance-tools { padding-block: 3px; }
   .view-panel.expanded .distance-presets { display: none; }
-  .view-panel.expanded .world-readout { padding-block: 3px; }
   .view-panel.expanded .mission-view { flex-basis: 98px; }
 }
 

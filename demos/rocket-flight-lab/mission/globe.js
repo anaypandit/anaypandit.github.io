@@ -217,7 +217,7 @@ export async function createGlobe(canvas, redraw) {
     }
     vehicle.articulate({
       leg: state.legs, fin: state.fins, cover: state.fairing,
-      boosterFire: state.boosterLight, upperFire: state.upperLight, time,
+      boosterFire: state.boosterLight, upperFire: state.upperLight, time: state.seconds,
     });
 
     const onBooster = focus === 'booster';

@@ -129,7 +129,6 @@ a,button,select,input,summary { -webkit-tap-highlight-color: transparent; }
 .reference-grid a { display: table; color: #95341d; margin-block: 5px; }
 .footer-credit { position: absolute; right: 0; top: 17px; color: var(--muted); font-size: .8rem; }
 #studioShare button { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 8px; background: transparent; color: #d4dedf; border: 1px solid #536166; border-radius: 5px; font-size: .82rem; }
-.view-panel:not(.expanded) #engineReadout:not(.firing) { display: none; }
 @media (max-width: 920px) {
   :root { --gutter: clamp(18px, 3.5vw, 32px); }
   .flight-layout { grid-template-columns: minmax(0, 1.9fr) minmax(242px, 1fr); }

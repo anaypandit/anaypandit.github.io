@@ -1,3 +1,5 @@
+import { smooth, flightSeconds, missionSeconds } from './mission-clock.js';
+export { flightSeconds };
 // WGS 84 geometry and Earth-fixed replay coordinates. Scene axes are X, Z, -Y of ECEF.
 export const earthModel = Object.freeze({
   a: 6378137,
@@ -47,20 +49,6 @@ export function offsetFix(origin, east, north, height) {
 export const launchSite = Object.freeze(offsetFix(siteCentre, -105, 42, 0));
 export const landingSite = Object.freeze(offsetFix(siteCentre, 73, -24, 0));
 const orbitStart = [29, -59.55, 365000];
-
-function smooth(t, start, end) {
-  const x = Math.max(0, Math.min(1, (t - start) / (end - start)));
-  return x ** 3 * (10 + x * (-15 + 6 * x));
-}
-
-// Release plays at real time. Long stretches of flight pass more quickly on
-// either side, with continuous clock speed across the transitions.
-export function flightSeconds(t) {
-  const coastClock = Math.max(0, t - 48);
-  const x = Math.min(1, coastClock / 6);
-  const extraCoast = 6 * (x ** 3 - 0.5 * x ** 4) + Math.max(0, coastClock - 6);
-  return Math.max(0, t - 3) + 76 * smooth(t, 4, 16) + 205 * smooth(t, 24, 46) + 11 * extraCoast;
-}
 
 // Draw the exhibit ascent in the local east/up plane. The straight opening
 // clears the tower. A cubic curve then peels east with a continuous tangent.
@@ -113,8 +101,8 @@ export function missionPosition(replayTime) {
   else if (t > 26) {
     const across = smooth(t, 26, 42);
     const approach = smooth(t, 31, 41);
-    // Give the close camera four seconds over the hardstand to see the
-    // deployed feet descend to the deck. The last pose has zero vertical speed.
+    // Frame the deployed feet over the hardstand during the final descent.
+    // The last pose has zero vertical speed.
     const remaining = 47 - t;
     const finalHeight = remaining ** 2 * (1.35 + 0.42 * remaining);
     booster = blendFix(booster, { ...landingSite, h: finalHeight }, 1 - (1 - across) ** 5, approach);
@@ -132,20 +120,20 @@ export function missionPosition(replayTime) {
   const righting = smooth(t, 29, 37);
   const boosterAngle = (stackTilt + turn) * (1 - righting);
   const upperAngle = stackTilt - (Math.PI / 2 + stackTilt) * smooth(t, 24, 52);
-  const boosterPhase = t < 3 ? 'On launch stand' : attached ? 'Powered ascent'
+  const boosterPhase = t < 3 ? 'On launch stand' : t < 16.5 ? 'Powered ascent' : attached ? 'Main engine cutoff'
     : t < 19 ? 'Coasting' : t < 26 ? 'Flipping'
     : t < 30 ? 'Boostback burn' : t < 36 ? 'Return coast' : t < 38 ? 'Entry burn'
     : t < 40 ? 'Atmospheric descent' : t < 47 ? 'Landing burn' : 'Landed';
   const upperPhase = attached ? 'Attached' : t < 22 ? 'Coasting'
     : t < 54 ? 'Illustrated orbit insertion' : 'Two-body coast';
   return {
-    upper, booster, attached, seconds, boosterPhase, upperPhase, boosterAngle, upperAngle,
+    upper, booster, attached, seconds: missionSeconds(t), boosterPhase, upperPhase, boosterAngle, upperAngle,
     jointOffset: 13.6 * (1 - smooth(t, 27, 35)),
-    boosterLight: smooth(t, 3, 3.4) * (1 - smooth(t, 16.5, 17))
+    boosterLight: smooth(t, 0, 3) * (1 - smooth(t, 16.45, 16.5))
       + 0.85 * smooth(t, 26, 26.15) * (1 - smooth(t, 29.85, 30))
       + 0.65 * smooth(t, 36, 36.15) * (1 - smooth(t, 37.85, 38))
       + 0.48 * smooth(t, 40, 40.2) * (1 - smooth(t, 46.8, 47)),
     upperLight: 0.7 * smooth(t, 22, 23) * (1 - smooth(t, 53, 54)),
-    legs: smooth(t, 40, 43), fins: smooth(t, 21, 25), fairing: smooth(t, 25, 29),
+    legs: smooth(t, 40, 43), fins: smooth(t, 21, 25), fairing: smooth(t, 32, 32.15),
   };
 }
