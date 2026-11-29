@@ -115,14 +115,28 @@ test('the booster touches down on a separate hardstand, then stays at rest', () 
   assert.ok(landed.upper.h > 0);
 });
 
-test('illustrated boostback and landing have two separate periods of engine light', () => {
-  for (const t of [22, 25.9, 30, 34, 39.9, 47]) assert.equal(missionPosition(t).boosterLight, 0);
+test('boostback, entry and landing appear as separate burns, with a descending, engine-first entry', () => {
+  for (const t of [22, 25.9, 30, 34, 35.99, 38, 39.9, 47]) assert.equal(missionPosition(t).boosterLight, 0);
   for (const t of [26.25, 28, 29.8]) {
     assert.equal(missionPosition(t).boosterPhase, 'Boostback burn');
     assert.ok(missionPosition(t).boosterLight > 0);
   }
   assert.ok(missionPosition(26.5).booster.lon > missionPosition(26).booster.lon);
   assert.ok(missionPosition(29.9).booster.lon < missionPosition(29.5).booster.lon);
+  const descentRate = t => {
+    const before = missionPosition(t - 0.01), after = missionPosition(t + 0.01);
+    return (before.booster.h - after.booster.h) / (after.seconds - before.seconds);
+  };
+  assert.ok(descentRate(36.2) > descentRate(37.8) && descentRate(37.8) > 0);
+  for (const t of [36.2, 37, 37.8]) {
+    const entry = missionPosition(t);
+    assert.equal(entry.boosterPhase, 'Entry burn');
+    assert.ok(entry.boosterLight > 0 && entry.upperLight > 0);
+    assert.ok(Math.abs(entry.boosterAngle) < 0.1);
+    assert.equal(entry.fins, 1);
+    assert.equal(entry.legs, 0);
+  }
+  assert.equal(missionPosition(38).boosterPhase, 'Atmospheric descent');
   const landing = missionPosition(42);
   assert.equal(landing.boosterPhase, 'Landing burn');
   assert.ok(landing.boosterLight > 0);

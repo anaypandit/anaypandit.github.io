@@ -10,28 +10,28 @@
     />
     <title>Meridian flight deck · Rocket Flight Lab</title>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="mission.css" />
+    <link rel="stylesheet" href="style.css?v=vehicle-1" />
+    <link rel="stylesheet" href="mission.css?v=vehicle-1" />
     <link rel="stylesheet" href="mission/timeline.css" />
     <script src="icons.js" defer></script>
     <script type="importmap">
-      {"imports": {"./mission/globe.js": "./mission/globe.js?v=recovery-2", "./mission/world-state.js": "./mission/world-state.js?v=recovery-2"}}
+      {"imports": {"./mission/globe.js": "./mission/globe.js?v=recovery-2", "./mission/world-state.js": "./mission/world-state.js?v=entry-1"}}
     </script>
-    <script type="module" src="mission/deck.js?v=recovery-2"></script>
+    <script type="module" src="mission/deck.js?v=vehicle-1"></script>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to flight deck</a>
+    <a class="skip" href="#main">Skip to main content</a>
     <header class="masthead">
       <div class="mast-inner">
         <a class="brand" href="./"><img src="assets/mark.svg" width="31" height="31" alt="" />Rocket Flight Lab</a>
         <nav class="section-nav" aria-label="Explore Meridian">
-          <a href="#flight" aria-current="location">Flight deck</a><a href="#vehicle">Vehicle</a><a href="#site">Launch site</a>
+          <a href="#vehicle" aria-current="location">Vehicle</a><a href="#flight">Flight deck</a><a href="#site">Launch site</a>
         </nav>
         <a class="source-link" aria-label="Rocket Flight Lab on GitHub" href="https://github.com/anaypandit/rocket-flight-lab"><i data-icon="github"></i><span>GitHub</span></a>
       </div>
     </header>
     <main id="main" class="shell">
-      <section id="flight" aria-labelledby="mission-title">
+      <section id="flight" hidden aria-labelledby="mission-title">
         <header class="mission-heading">
           <div>
             <div class="mission-id"><span class="identity-lines" aria-hidden="true"></span> Mission RFL–02</div>
@@ -109,7 +109,7 @@
           </div>
           <aside class="flight-console" aria-labelledby="console-title">
             <header class="console-head"><h2 id="console-title">Flight status</h2><span class="play-status" id="playStatus">Paused</span></header>
-            <div class="mission-clock-block"><span class="label">Mission elapsed time</span>
+            <div class="mission-clock-block"><span class="label">Model elapsed time</span>
               <div class="elapsed"><span class="clock-prefix">T+</span><span id="flightElapsed">00:00</span></div>
             </div>
             <div class="mission-copy" aria-live="polite" aria-atomic="true">
@@ -158,19 +158,64 @@
         <div id="chapters" class="chapters" aria-label="Replay chapters"></div>
       </section>
       </section>
-      <section class="exhibit" id="vehicle" hidden aria-labelledby="vehicle-heading">
-        <header class="section-heading"><h2 id="vehicle-heading">Vehicle</h2><span class="section-meta">Meridian / RFL–02</span></header>
+      <section class="exhibit" id="vehicle" aria-labelledby="vehicle-heading">
+        <header class="section-heading"><h1 id="vehicle-heading">Vehicle</h1><span class="section-meta">Meridian / RFL–02</span></header>
         <div class="vehicle-layout">
-          <figure class="vehicle-photo"><img src="assets/meridian-study.webp" alt="Studio view of Meridian’s dark metal airframe and tapered nose fairing." loading="lazy" /></figure>
+          <section class="panel view-panel" id="vehiclePanel" aria-labelledby="vehicleTitle">
+            <header class="panel-head">
+              <h2 id="vehicleTitle"><i data-icon="cube"></i>Vehicle inspector</h2>
+              <span id="studioShare"></span>
+            </header>
+            <p class="renderer-status" id="studioStatus" role="status" hidden></p>
+            <div class="mission-view vehicle-window">
+              <canvas
+                id="vehicleCanvas"
+                tabindex="0"
+                aria-label="Three-dimensional vehicle camera. Drag or use arrow keys to orbit. Plus and minus zoom. Home resets."
+              ></canvas>
+              <div class="camera-corners" aria-hidden="true"></div>
+              <div class="cam-label">
+                <span class="cam-dot"></span><span id="cameraTag">STUDIO / INSPECTION</span>
+              </div>
+              <div class="view-tools">
+                <button data-camera="vehicle" data-action="zoom-in" aria-label="Zoom vehicle in">
+                  <i data-icon="plus"></i></button
+                ><button data-camera="vehicle" data-action="zoom-out" aria-label="Zoom vehicle out">
+                  <i data-icon="minus"></i></button
+                ><button data-camera="vehicle" data-action="reset" aria-label="Reset vehicle camera">
+                  <i data-icon="reset"></i></button
+                ><button id="inspect" data-expand="vehiclePanel" aria-label="Expand vehicle view">
+                  <i data-icon="expand"></i>
+                </button>
+              </div>
+              <div class="scene-caption">
+                <div class="micro" id="shotType">Full-scale model</div>
+                <strong id="vehicleState">Assembled vehicle</strong>
+              </div>
+              <div class="hangar-tools" hidden>
+                <label
+                  ><span class="sr-only">Inspection detail</span
+                  ><select id="detailFocus">
+                    <option value="stack">Full vehicle</option>
+                    <option value="payload">Payload section</option>
+                    <option value="joint">Stage joint</option>
+                    <option value="gear">Landing gear</option>
+                    <option value="aft">Booster engine</option>
+                  </select></label
+                ><button class="scene-button" id="explode" aria-pressed="false" hidden>
+                  Exploded view
+                </button>
+              </div>
+            </div>
+          </section>
           <div class="vehicle-record">
-            <h3>Meridian</h3>
-
+            <h2>Meridian</h2>
             <dl class="record-grid">
               <div><dt>Stack height</dt><dd>21.0 <span>m</span></dd></div>
               <div><dt>Engines by stage</dt><dd>1 + 1</dd></div>
               <div><dt>Payload</dt><dd>Small satellite</dd></div>
             </dl>
-            <button class="btn secondary" id="inspect"><i data-icon="cube"></i>Inspect in 3D</button>
+            <a class="btn secondary" href="#flight"><i data-icon="globe"></i>Open flight deck</a>
           </div>
         </div>
       </section>
@@ -200,11 +245,17 @@
           <div class="reference-grid">
             <div>
               <h3>Flight model</h3>
-              <p>Recovery replay illustrates a downrange ascent, pad landing and orbital insertion. Unguided physics uses gravity, drag and fixed engine pulses. Each stage stops at its first surface contact.</p>
+              <p>Meridian is a fictional rocket with one engine per stage. Its one-minute replay illustrates a return to land. Flight times and paths are authored. Unguided physics models gravity, drag and fixed engine pulses until surface contact.</p>
               <a id="watchFlight" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;at=0&amp;range=75&amp;rate=1&amp;play=1">Watch from launch</a>
               <a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;at=26.25&amp;range=65&amp;rate=0.5&amp;play=1">Watch boostback at 00:26</a>
               <a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;at=40&amp;range=65&amp;rate=0.5&amp;play=1">Watch the landing burn</a>
-              <a href="https://www.nasa.gov/blogs/commercialcrew/2026/02/13/nasas-spacex-crew-12-launch-milestones/">NASA launch milestones</a>
+            </div>
+            <div>
+              <h3>How boosters return</h3>
+              <p>On Crew-12, Falcon 9 flipped after separation. Boostback sent the booster toward the Cape, the entry burn slowed its descent, and the landing burn brought it onto its legs. Other missions land on a ship downrange.</p>
+              <a href="https://www.nasa.gov/blogs/commercialcrew/2026/02/13/nasas-spacex-crew-12-launch-milestones/">NASA · Crew-12 flight sequence</a>
+              <a href="https://www.nasa.gov/blogs/spacestation/2026/02/13/crew-12-falcon-9-first-stage-returns/">NASA · Landing photograph</a>
+              <a href="https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=95">SpaceX · Sample flight profiles</a>
             </div>
             <div>
               <h3>Earth imagery</h3>
@@ -217,53 +268,6 @@
         <a class="footer-credit" href="https://anaypandit.github.io/projects/rocket-flight-lab/">Project story · Anay Pandit</a>
       </div>
     </main>
-        <section class="panel view-panel" id="vehiclePanel" aria-labelledby="vehicleTitle" hidden>
-          <header class="panel-head">
-            <h2 id="vehicleTitle"><i data-icon="cube"></i>Vehicle inspector</h2>
-            <span id="studioShare"></span>
-          </header>
-          <p class="renderer-status" id="studioStatus" role="status" hidden></p>
-          <div class="mission-view vehicle-window">
-            <canvas
-              id="vehicleCanvas"
-              tabindex="0"
-              aria-label="Three-dimensional vehicle camera. Drag or use arrow keys to orbit. Plus and minus zoom. Home resets."
-            ></canvas>
-            <div class="camera-corners" aria-hidden="true"></div>
-            <div class="cam-label">
-              <span class="cam-dot"></span><span id="cameraTag">STUDIO / INSPECTION</span>
-            </div>
-            <div class="view-tools">
-              <button data-camera="vehicle" data-action="zoom-in" aria-label="Zoom vehicle in">
-                <i data-icon="plus"></i></button
-              ><button data-camera="vehicle" data-action="zoom-out" aria-label="Zoom vehicle out">
-                <i data-icon="minus"></i></button
-              ><button data-camera="vehicle" data-action="reset" aria-label="Reset vehicle camera">
-                <i data-icon="reset"></i></button
-              ><button data-expand="vehiclePanel" aria-label="Close vehicle inspector">
-                <i data-icon="expand"></i>
-              </button>
-            </div>
-            <div class="scene-caption">
-              <div class="micro" id="shotType">Full-scale model</div>
-              <strong id="vehicleState">Assembled vehicle</strong>
-            </div>
-            <div class="hangar-tools" hidden>
-              <label
-                ><span class="sr-only">Inspection detail</span
-                ><select id="detailFocus">
-                  <option value="stack">Full vehicle</option>
-                  <option value="payload">Payload section</option>
-                  <option value="joint">Stage joint</option>
-                  <option value="gear">Landing gear</option>
-                  <option value="aft">Booster engine</option>
-                </select></label
-              ><button class="scene-button" id="explode" aria-pressed="false" hidden>
-                Exploded view
-              </button>
-            </div>
-          </div>
-        </section>
     <noscript><p>Enable JavaScript to replay the mission and move the 3D camera.</p></noscript>
   </body>
 </html>

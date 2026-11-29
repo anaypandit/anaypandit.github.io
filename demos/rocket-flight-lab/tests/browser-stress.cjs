@@ -38,10 +38,78 @@ async function run() {
       }
     });
     await page.goto(base.href);
-    await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     const ready = () => page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
+    await page.waitForFunction(() => window.drawCounts.vehicleCanvas > 0);
+    const section = (p, name) => p.locator('.section-nav [href="#' + name + '"]');
+    async function checkSection(p, active) {
+      await p.locator('#' + active).waitFor({ state: 'visible' });
+      assert.equal(await section(p, active).getAttribute('aria-current'), 'location');
+      for (const id of ['flight', 'vehicle', 'site'].filter(id => id !== active)) {
+        assert.equal(await p.locator('#' + id).isHidden(), true);
+      }
+    }
+    await checkSection(page, 'vehicle');
+    assert.equal(await page.locator('#vehiclePanel').getAttribute('aria-modal'), null);
+    assert.equal(await page.locator('#vehicleCanvas').isVisible(), true);
+    assert.equal(await page.locator('#detailFocus').inputValue(), 'stack');
+    assert.equal(await page.evaluate(() => window.drawCounts.globeCanvas || 0), 0);
+    await page.locator('#detailFocus').selectOption('gear');
+    await page.locator('#shareView').click();
+    await page.waitForFunction(() => document.querySelector('#shareView').textContent === 'Copied');
+    const inlineLink = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+    assert.equal(inlineLink.hash, '#vehicle');
+    assert.equal(inlineLink.searchParams.get('detail'), 'gear');
+    const sharedStudio = await context.newPage();
+    await sharedStudio.goto(inlineLink.href);
+    await checkSection(sharedStudio, 'vehicle');
+    assert.equal(await sharedStudio.locator('#vehiclePanel').getAttribute('aria-modal'), null);
+    assert.equal(await sharedStudio.locator('#detailFocus').inputValue(), 'gear');
+    await sharedStudio.close();
+    await page.locator('#inspect').click();
+    assert.equal(await page.locator('#vehiclePanel').getAttribute('aria-modal'), 'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#vehiclePanel').getAttribute('aria-modal'), null);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'inspect');
+    await section(page, 'site').click();
+    await checkSection(page, 'site');
+    await section(page, 'flight').click();
+    await checkSection(page, 'flight');
+    await page.goBack();
+    await checkSection(page, 'site');
+    await page.goBack();
+    await checkSection(page, 'vehicle');
+    await page.goForward();
+    await checkSection(page, 'site');
+    await page.goForward();
+    await checkSection(page, 'flight');
+    await ready();
+    console.log('PASS fresh inline Vehicle entry, shared inspection detail, focus and back/forward navigation');
+    const phone = await browser.newPage({viewport: {width: 320, height: 697}, isMobile: true, hasTouch: true});
+    await phone.goto(base.href);
+    await checkSection(phone, 'vehicle');
+    await phone.waitForFunction(() => !document.getElementById('detailFocus').disabled &&
+      document.getElementById('studioStatus').hidden);
+    const mobileLayout = await phone.evaluate(() => {
+      const canvas = document.getElementById('vehicleCanvas').getBoundingClientRect();
+      const tag = document.querySelector('#vehiclePanel .cam-label').getBoundingClientRect();
+      const center = canvas.left + canvas.width / 2;
+      return { width: canvas.width, height: canvas.height, top: canvas.top,
+        labelCoversNose: tag.width > 0 && tag.left < center && tag.right > center,
+        scrollWidth: document.documentElement.scrollWidth, innerWidth, innerHeight };
+    });
+    assert.ok(mobileLayout.width >= 250 && mobileLayout.height >= 200 && mobileLayout.top < mobileLayout.innerHeight);
+    assert.ok(mobileLayout.scrollWidth <= mobileLayout.innerWidth + 1, 'no horizontal overflow on the narrowest phone');
+    assert.equal(mobileLayout.labelCoversNose, false, 'studio label leaves the vehicle nose visible');
+    await phone.locator('#detailFocus').selectOption('aft');
+    await phone.locator('#inspect').click();
+    await phone.locator('[data-expand="vehiclePanel"]').click();
+    assert.equal(await phone.locator('#vehicleCanvas').isVisible(), true);
+    await section(phone, 'flight').click();
+    await checkSection(phone, 'flight');
+    await phone.close();
+    console.log('PASS 320 px mobile Vehicle layout, detail selection and flight navigation');
     const flight = page.locator('#flightMode');
-    assert.equal(await flight.inputValue(), 'illustrated', 'the public deck opens the pad recovery');
+    assert.equal(await flight.inputValue(), 'illustrated', 'the flight tab opens the pad recovery');
     const oldSession = await browser.newPage({
       storageState: { cookies: [], origins: [{ origin: base.origin, localStorage: [{
         name: 'rfl-meridian-session-2',
@@ -50,6 +118,9 @@ async function run() {
       }] }] },
     });
     await oldSession.goto(base.href);
+    await checkSection(oldSession, 'vehicle');
+    await section(oldSession, 'flight').click();
+    await checkSection(oldSession, 'flight');
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
     assert.equal(await oldSession.locator('#flightMode').inputValue(), 'illustrated');
     assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), 0, 'an old impact opens at launch');
@@ -58,6 +129,7 @@ async function run() {
     assert.equal(await oldSession.locator('#missionRate').inputValue(), '2');
     assert.match(await oldSession.locator('#distanceValue').textContent(), /km$/);
     await oldSession.goto(new URL('?flight=physics', base).href);
+    await checkSection(oldSession, 'flight');
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
     assert.equal(await oldSession.locator('#flightMode').inputValue(), 'physics');
     assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), 60);
@@ -184,7 +256,7 @@ async function run() {
       seek(0);
       return count;
     }
-    for (const [mode, time] of [['illustrated', 27.4], ['illustrated', 44.1], ['physics', 23.9]]) {
+    for (const [mode, time] of [['illustrated', 27.4], ['illustrated', 36.6], ['illustrated', 44.1], ['physics', 23.9]]) {
       await flight.selectOption(mode);
       const lit = await page.evaluate(visibleExhaust, time);
       assert.ok(lit >= 6, mode + ' exhaust must brighten pixels next to the nozzle at ' + time + ', got ' + lit);
@@ -220,7 +292,7 @@ async function run() {
         });
         const chapterStarts = get('flightMode').value === 'physics'
           ? (await import('./mission/free-flight.js')).freeFlightChapters.map(chapter => chapter[0])
-          : [0, 3, 17, 20, 26, 40, 47, 54];
+          : [0, 3, 17, 20, 26, 36, 40, 47, 54];
         if (chapters.length !== chapterStarts.length || displayedStarts.some((start, i) => Math.abs(start - chapterStarts[i]) > 0.011)) {
           throw new Error('Chapter controls differ from the selected flight');
         }
@@ -253,7 +325,7 @@ async function run() {
         const scrubber = document.getElementById('missionTime');
         const badge = document.getElementById('engineReadout');
         const inconsistent = [];
-        for (const time of [0, 8, 17.1, 20, 26.25, 32, 40.3, 46, 47, 55]) {
+        for (const time of [0, 8, 17.1, 20, 26.25, 32, 35.9, 36.6, 38.5, 40.3, 46, 47, 55]) {
           const state = sample(time);
           for (const camera of ['booster', 'upper']) {
             target.value = camera;
@@ -340,7 +412,7 @@ async function run() {
     assert.equal(await page.locator('#detailFocus').inputValue(), 'aft');
     assert.equal(await page.locator('#vehicleState').innerText(), 'Assembled vehicle');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#vehiclePanel').isHidden(), true);
+    assert.equal(await page.locator('#vehiclePanel').isVisible(), true);
     assert.equal(await page.locator('#vehicle').isVisible(), true);
     await page.locator('.section-nav [href="#flight"]').click();
     await page.locator('#chapters button').first().click();
@@ -395,16 +467,19 @@ async function run() {
           ext.loseContext();
         }, id);
       await page.waitForFunction(() => document.querySelector('#worldMode').disabled);
-      const mode = i === 1 ? 'illustrated' : 'physics';
+      const mode = i === 0 ? 'physics' : 'illustrated';
       await flight.selectOption(mode);
       const chapterButtons = page.locator('#chapters button');
-      const number = mode === 'illustrated' ? 6 : await chapterButtons.count() - 1;
+      const lastChapter = await chapterButtons.count() - 1;
+      let image;
       if (mode === 'illustrated') {
-        await page.getByRole('button', { name: 'Seek to Touchdown at 47 seconds' }).click();
+        const chapter = i === 1 ? 'Entry burn at 36' : 'Touchdown at 47';
+        await page.getByRole('button', { name: 'Seek to ' + chapter + ' seconds' }).click();
+        image = i === 1 ? 'phase-entry.webp' : 'phase-6.webp';
       } else {
-        await chapterButtons.nth(number).click();
+        await chapterButtons.nth(lastChapter).click();
+        image = 'physics-phase-' + lastChapter + '.webp';
       }
-      const image = (mode === 'physics' ? 'physics-phase-' : 'phase-') + number + '.webp';
       await page.waitForFunction(filename =>
         document.querySelector('#globeCanvas').style.backgroundImage.includes('/' + filename),
       image);

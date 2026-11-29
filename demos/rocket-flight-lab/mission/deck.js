@@ -10,48 +10,63 @@ const illustratedChapters = [
     'On pad',
     'Launch ready',
     'Follow the illustrated flight from the launch tower to the separate circular landing pad.',
+    'phase-0',
   ],
   [
     3,
     'Liftoff',
     'Powered ascent',
     'Meridian rises clear of the tower, then leans east. The flight path curves downrange over the Atlantic.',
+    'phase-1',
   ],
   [
     17,
     'Separation',
     'Stage separation',
     'Both stages carry their ascent velocity through release. A small separation impulse opens a gap while gravity acts on both.',
+    'phase-2',
   ],
   [
     20,
     'Turnaround',
     'Booster turnaround',
-    'The booster rotates about its middle while its centre continues along the coast arc. The upper stage drifts clear and then continues downrange.',
+    'The booster turns end over end while it keeps moving downrange. The upper stage carries the payload onward.',
+    'phase-3',
   ],
   [
     26,
     'Boostback',
     'Boostback burn',
-    'After the flip, the booster relights its single engine. The illustrated return arc bends back toward the Cape. The plume goes dark at 00:30.',
+    'After the flip, the booster relights to turn its path back toward the Cape. The engine then shuts down for the coast.',
+    'phase-4',
+  ],
+  [
+    36,
+    'Entry burn',
+    'Atmospheric entry',
+    'The booster descends engine-first. A brief relight slows its descent, then it continues through the air with its grid fins deployed.',
+    'phase-entry',
   ],
   [
     40,
     'Landing burn',
     'Landing burn',
     'The booster relights over the circular hardstand. Watch the legs open and the single plume shorten as the illustrated landing ends.',
+    'phase-5',
   ],
   [
     47,
     'Touchdown',
     'Booster touchdown',
     'The booster comes to rest on its deployed feet. Its landing hardstand is about 190 m east-southeast of the launch stand.',
+    'phase-6',
   ],
   [
     54,
     'Coast',
     'Orbital coast',
     'The upper stage and payload coast over the Atlantic. The first stage stands on the landing pad at Cape Canaveral.',
+    'phase-7',
   ],
 ];
 const params = new URLSearchParams(location.search);
@@ -85,7 +100,7 @@ let playing = false,
   globe,
   vehicle,
   expanded = null;
-let globeReady;
+let globeReady, vehicleReady;
 const clock = (n) => '00:' + String(Math.floor(n)).padStart(2, '0');
 const replayClock = (n) => (n >= 60 ? '01:00' : clock(n));
 const at = params.get('at');
@@ -99,12 +114,13 @@ if (detailNames.includes(params.get('detail'))) detail = params.get('detail');
 if (params.has('explode')) exploded = params.get('explode') === '1';
 if (params.has('paths')) showPaths = params.get('paths') === '1';
 if ([0.5, 1, 2, 4].includes(Number(params.get('rate')))) rate = Number(params.get('rate'));
-const loading = new Set(['globe']),
+const loading = new Set(),
   lost = new Set();
 const inView = { vehicle: true, globe: true };
 function canDraw(kind) {
   if (!inView[kind] || lost.has(kind)) return false;
-  return !expanded || expanded.id === (kind === 'globe' ? 'earthPanel' : 'vehiclePanel');
+  if (expanded) return expanded.id === (kind === 'globe' ? 'earthPanel' : 'vehiclePanel');
+  return !$(kind === 'globe' ? 'flight' : 'vehicle').hidden;
 }
 let worldMode = ['upper', 'site'].includes(saved.worldMode) ? saved.worldMode : 'booster';
 if (['upper', 'booster', 'site'].includes(params.get('camera'))) worldMode = params.get('camera');
@@ -174,7 +190,7 @@ function draw() {
     }
   }
   $('worldCameraTag').textContent = worldMode === 'site' ? 'CAPE CANAVERAL / SITE' : time < 17 ? 'MERIDIAN / STACK' : worldMode === 'booster' ? 'MERIDIAN / BOOSTER' : 'MERIDIAN / UPPER STAGE';
-  if (expanded === $('vehiclePanel') && canDraw('vehicle')) vehicle?.render(time, 'hangar', exploded, detail);
+  if (canDraw('vehicle')) vehicle?.render(time, 'hangar', exploded, detail);
   const elapsed = Math.floor(state.seconds);
   $('flightElapsed').textContent = String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0');
   $('missionTime').value = time;
@@ -211,8 +227,10 @@ function draw() {
   $('explode').setAttribute('aria-pressed', String(exploded));
   document.querySelector('.map-legend').hidden = !showPaths || !earth || earth.distance < 1000 || (time < 3 && earth.distance > 4e6);
   $('paths').setAttribute('aria-pressed', String(showPaths));
-  if (!$('flight').hidden && (!globe || lost.has('globe')))
-    $('globeCanvas').style.backgroundImage = 'url("assets/posters/' + (flightMode === 'physics' ? 'physics-' : '') + 'phase-' + chapter + '.webp")';
+  if (!$('flight').hidden && (!globe || lost.has('globe'))) {
+    const poster = flightMode === 'physics' ? 'physics-phase-' + chapter : illustratedChapters[chapter][4];
+    $('globeCanvas').style.backgroundImage = 'url("assets/posters/' + poster + '.webp")';
+  }
 }
 function updatePlay() {
   const name = playing ? 'Pause mission' : time >= 60 ? 'Replay mission' : 'Play mission',
@@ -328,12 +346,10 @@ $('paths').onclick = () => {
   persist();
 };
 let inspectorOpener = $('inspect');
-for (const button of [$('inspect'), $('profileInspect')]) {
-  button.onclick = () => {
-    inspectorOpener = button;
-    expand($('vehiclePanel'));
-  };
-}
+$('profileInspect').onclick = () => {
+  inspectorOpener = $('profileInspect');
+  expand($('vehiclePanel'));
+};
 const siteLabels = [['launch', $('launchLabel')], ['landing', $('landingLabel')]];
 const distanceButtons = [...document.querySelectorAll('[data-range]')];
 const distanceSlider = $('distanceRange');
@@ -390,13 +406,18 @@ const transportAnchor = document.createComment('mission transport');
 transport.before(transportAnchor);
 const shareAnchor = document.createComment('share view');
 $('shareView').before(shareAnchor);
+const studioAnchor = document.createComment('inline vehicle inspector');
+$('vehiclePanel').before(studioAnchor);
+function placeShareButton() {
+  if (expanded === $('vehiclePanel') || !$('vehicle').hidden) $('studioShare').append($('shareView'));
+  else shareAnchor.after($('shareView'));
+}
 function expand(panel) {
   if (expanded) {
     const target = expanded;
     expanded = null;
     target.classList.remove('expanded');
     transportAnchor.after(transport);
-    shareAnchor.after($('shareView'));
     target.inert = false;
     target.removeAttribute('role');
     target.removeAttribute('aria-modal');
@@ -410,22 +431,18 @@ function expand(panel) {
       'Expand ' + (target.id === 'earthPanel' ? 'Earth' : 'vehicle') + ' view',
     );
     if (target === $('vehiclePanel')) {
-      target.hidden = true;
+      studioAnchor.after(target);
       inspectorOpener.focus({ preventScroll: true });
     } else b.focus();
   } else {
     if (panel === $('vehiclePanel')) {
       pause();
-      panel.hidden = false;
-      if (!vehicle && !loading.has('vehicle')) {
-        loading.add('vehicle');
-        initializeCamera('vehicle', createVehicleCamera);
-      }
+      document.body.append(panel);
+      vehicleReady ??= initializeCamera('vehicle', createVehicleCamera);
     }
     expanded = panel;
     panel.classList.add('expanded');
     if (panel === $('earthPanel')) panel.append(transport);
-    else $('studioShare').append($('shareView'));
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
     let child = panel;
@@ -442,12 +459,16 @@ function expand(panel) {
     b.setAttribute('aria-label', 'Close expanded view');
     b.focus();
   }
+  placeShareButton();
   updateCameraStatus();
   revealChapter();
 }
 document
   .querySelectorAll('[data-expand]')
-  .forEach((b) => (b.onclick = () => expand($(b.dataset.expand))));
+  .forEach((b) => (b.onclick = () => {
+    if (!expanded && b.id === 'inspect') inspectorOpener = b;
+    expand($(b.dataset.expand));
+  }));
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && expanded) expand(expanded);
 });
@@ -479,6 +500,7 @@ $('shareView').onclick = async () => {
       );
   }
   if (expanded) url.searchParams.set('focus', expanded.id === 'earthPanel' ? 'world' : 'vehicle');
+  else if (!$('vehicle').hidden) url.hash = 'vehicle';
   try {
     await navigator.clipboard.writeText(url.href);
     $('shareView').textContent = 'Copied';
@@ -490,20 +512,30 @@ $('shareView').onclick = async () => {
     window.prompt('Copy this view link', url.href);
   }
 };
+let activeSection;
 function selectSection() {
   const target = $(location.hash.slice(1));
-  const defaultSection = !target && (params.get('focus') === 'vehicle' || params.get('mode') === 'hangar') ? 'vehicle' : 'flight';
-  const sectionId = target?.closest('#flight, #vehicle, #site')?.id || defaultSection;
+  const studioLink = params.get('focus') === 'vehicle' || params.get('mode') === 'hangar';
+  const flightLink = hasCameraLink || ['flight', 'paths', 'rate'].some(key => params.has(key));
+  const defaultSection = flightLink && !studioLink ? 'flight' : 'vehicle';
+  const sectionId = target?.closest('#flight, #vehicle, #site')?.id || (target && activeSection) || defaultSection;
+  activeSection = sectionId;
   for (const [link, section] of sections) {
     section.hidden = section.id !== sectionId;
     if (section.hidden) link.removeAttribute('aria-current');
     else link.setAttribute('aria-current', 'location');
   }
   if (sectionId === 'flight') globeReady ??= initializeCamera('globe', createGlobe);
-  else if (playing) pause();
+  else {
+    if (playing) pause();
+    if (sectionId === 'vehicle') vehicleReady ??= initializeCamera('vehicle', createVehicleCamera);
+  }
+  placeShareButton();
+  updateCameraStatus();
   if (target === $('references')) $('references').open = true;
   if (!target || sections.some(([, section]) => target === section)) window.scrollTo(0, 0);
-  requestDraw();
+  if (!target && sectionId === 'flight' && params.get('focus') === 'world') expand($('earthPanel'));
+  if (!target && sectionId === 'vehicle' && studioLink) expand($('vehiclePanel'));
 }
 window.addEventListener('hashchange', () => {
   if (expanded) expand(expanded);
@@ -538,7 +570,7 @@ function updateCameraStatus() {
     $('worldCoords').textContent = '';
     $('worldScale').textContent = loading.has('globe') ? 'Loading Earth…' : 'Chapter still';
   }
-  const studio = expanded === $('vehiclePanel');
+  const studio = expanded === $('vehiclePanel') || !$('vehicle').hidden;
   const active = studio ? vehicleActive : globeActive;
   $('rendererStatus').hidden = active;
   $('rendererStatus').textContent = loading.has(studio ? 'vehicle' : 'globe')
@@ -551,6 +583,7 @@ function updateCameraStatus() {
 }
 async function initializeCamera(kind, create) {
   const canvas = $(kind + 'Canvas');
+  loading.add(kind);
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     lost.add(kind);
@@ -585,8 +618,6 @@ async function initializeCamera(kind, create) {
 }
 updatePlay();
 selectSection();
-if (!$('flight').hidden && params.get('focus') === 'world') expand($('earthPanel'));
-if (!$('vehicle').hidden && (params.get('focus') === 'vehicle' || params.get('mode') === 'hangar')) expand($('vehiclePanel'));
-await globeReady;
+await (globeReady ?? vehicleReady);
 draw();
 if (params.get('play') === '1' && !document.hidden && !$('flight').hidden && expanded !== $('vehiclePanel') && time < 60) toggle();

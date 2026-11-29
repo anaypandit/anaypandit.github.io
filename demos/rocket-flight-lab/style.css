@@ -95,13 +95,13 @@ a,button,select,input,summary { -webkit-tap-highlight-color: transparent; }
 #flight > .timeline-panel { margin-top: clamp(14px, 1.4vw, 23px); }
 .exhibit { margin-top: clamp(32px, 4vw, 64px); }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 15px; padding: 0 0 16px; border-bottom: 1px solid #aeb6ad; }
-.section-heading h2 { font-size: clamp(2rem, 3.2vw, 3.2rem); font-weight: 550; line-height: 1.05; letter-spacing: -.07em; }
+.section-heading :is(h1,h2) { font-size: clamp(2rem, 3.2vw, 3.2rem); font-weight: 550; line-height: 1.05; letter-spacing: -.07em; }
 .section-meta { color: var(--muted); text-align: right; font-size: .69rem; }
 .vehicle-layout,.site-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: center; gap: clamp(28px, 5vw, 84px); margin-top: 23px; }
-.vehicle-photo { background: #161d20; border-radius: 10px; overflow: hidden; }
-.vehicle-photo img { width: 100%; aspect-ratio: 1160 / 554; object-fit: cover; }
+#vehicleCanvas { background-image: url("assets/meridian-study.webp"); }
+.vehicle-record .btn { text-decoration: none; }
 .vehicle-record,.site-copy { max-width: 500px; }
-.vehicle-record h3,.site-copy h3 { font-size: clamp(1.55rem, 2.25vw, 2.4rem); font-weight: 600; letter-spacing: -.055em; line-height: 1.12; }
+.vehicle-record h2,.site-copy h3 { font-size: clamp(1.55rem, 2.25vw, 2.4rem); font-weight: 600; letter-spacing: -.055em; line-height: 1.12; }
 .vehicle-record p,.site-copy p { margin-top: 12px; font-size: 1rem; line-height: 1.6; max-width: 43ch; }
 .record-grid { margin: 17px 0 18px; font-size: .91rem; }
 .record-grid dd span { font-weight: 450; }
@@ -123,7 +123,7 @@ a,button,select,input,summary { -webkit-tap-highlight-color: transparent; }
 .reference-panel summary::-webkit-details-marker { display: none; }
 .reference-panel summary .icon { width: 14px; }
 .reference-panel[open] summary > .icon { transform: rotate(180deg); }
-.reference-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 8%; padding: 8px 0 30px; font-size: .91rem; }
+.reference-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 5%; padding: 8px 0 30px; font-size: .91rem; }
 .reference-grid h3 { font-size: 1.06rem; letter-spacing: -.03em; }
 .reference-grid p { margin-block: 7px; }
 .reference-grid a { display: table; color: #95341d; margin-block: 5px; }

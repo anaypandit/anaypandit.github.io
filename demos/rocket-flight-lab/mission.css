@@ -428,6 +428,7 @@ body:has(.view-panel.expanded) { overflow: hidden; }
 
 @container camera (max-width: 315px) {
   .mission-view .map-legend { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .vehicle-window .cam-label { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

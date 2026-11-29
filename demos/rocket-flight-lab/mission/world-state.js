@@ -112,7 +112,7 @@ export function missionPosition(replayTime) {
   if (t >= 47) booster = landingSite;
   else if (t > 26) {
     const across = smooth(t, 26, 42);
-    const approach = smooth(t, 35, 43);
+    const approach = smooth(t, 31, 41);
     // Give the close camera four seconds over the hardstand to see the
     // deployed feet descend to the deck. The last pose has zero vertical speed.
     const remaining = 47 - t;
@@ -134,7 +134,8 @@ export function missionPosition(replayTime) {
   const upperAngle = stackTilt - (Math.PI / 2 + stackTilt) * smooth(t, 24, 52);
   const boosterPhase = t < 3 ? 'On launch stand' : attached ? 'Powered ascent'
     : t < 19 ? 'Coasting' : t < 26 ? 'Flipping'
-    : t < 30 ? 'Boostback burn' : t < 40 ? 'Return coast' : t < 47 ? 'Landing burn' : 'Landed';
+    : t < 30 ? 'Boostback burn' : t < 36 ? 'Return coast' : t < 38 ? 'Entry burn'
+    : t < 40 ? 'Atmospheric descent' : t < 47 ? 'Landing burn' : 'Landed';
   const upperPhase = attached ? 'Attached' : t < 22 ? 'Coasting'
     : t < 54 ? 'Illustrated orbit insertion' : 'Two-body coast';
   return {
@@ -142,6 +143,7 @@ export function missionPosition(replayTime) {
     jointOffset: 13.6 * (1 - smooth(t, 27, 35)),
     boosterLight: smooth(t, 3, 3.4) * (1 - smooth(t, 16.5, 17))
       + 0.85 * smooth(t, 26, 26.15) * (1 - smooth(t, 29.85, 30))
+      + 0.65 * smooth(t, 36, 36.15) * (1 - smooth(t, 37.85, 38))
       + 0.48 * smooth(t, 40, 40.2) * (1 - smooth(t, 46.8, 47)),
     upperLight: 0.7 * smooth(t, 22, 23) * (1 - smooth(t, 53, 54)),
     legs: smooth(t, 40, 43), fins: smooth(t, 21, 25), fairing: smooth(t, 25, 29),
