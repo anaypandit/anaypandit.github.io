@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { freeFlightChapters, freeFlightPosition as state } from '../mission/free-flight.js';
+import { freeFlightChapters, freeFlightEnd, freeFlightPosition as state } from '../mission/free-flight.js';
 import { flightSeconds, launchSite, offsetFix } from '../mission/world-state.js';
 import { replayFrame } from '../mission/mission-clock.js';
 
@@ -97,7 +97,7 @@ test('each firing chapter illuminates the active stage and bends its path', () =
 });
 
 test('each surface contact occurs on its computed track and holds the contact pose', () => {
-  for (const [stage, name] of [['booster', 'Booster contact'], ['upper', 'Upper stage contact']]) {
+  for (const [stage, name] of [['booster', 'Booster impact'], ['upper', 'Upper stage impact']]) {
     const [t] = freeFlightChapters.find(chapter => chapter[1] === name);
     const seconds = flightSeconds(t);
     const impact = state(t), end = state(60);
@@ -105,12 +105,27 @@ test('each surface contact occurs on its computed track and holds the contact po
     assert.equal(state(replayFrame(seconds - 0.000001, 'physics'))[stage].grounded, false);
     assert.deepEqual(state(replayFrame(seconds + 0.000001, 'physics'))[stage], end[stage]);
     assert.equal(impact[stage].grounded, true);
+    assert.equal(impact[stage + 'Phase'], 'Impact');
     assert.deepEqual(impact[stage], end[stage]);
     assert.equal(impact[stage + 'Angle'], end[stage + 'Angle']);
     assert.equal(end[stage + 'Light'], 0);
     assert.ok(impact[stage].h > 0 && impact[stage].h < 7.5);
   }
   assert.notEqual(state(60).upper.lon, state(60).booster.lon);
+});
+
+test('the unguided experiment ends at the second impact, including on older postflight links', () => {
+  const finalCue = freeFlightChapters.at(-1)[0];
+  assert.equal(freeFlightEnd.frame, finalCue);
+  assert.equal(freeFlightEnd.elapsed, flightSeconds(finalCue));
+  const justBefore = state(replayFrame(freeFlightEnd.elapsed - 0.000001, 'physics'));
+  assert.equal(justBefore.booster.grounded, true);
+  assert.equal(justBefore.upper.grounded, false);
+  const final = state(finalCue);
+  assert.equal(final.boosterPhase, 'Impact');
+  assert.equal(final.upperPhase, 'Impact');
+  assert.equal(final.seconds, freeFlightEnd.elapsed);
+  for (const oldCue of [finalCue + 0.001, 59, 60, 65]) assert.deepEqual(state(oldCue), final);
 });
 
 test('samples are finite above the surface and independent of seek order and playback rate', () => {

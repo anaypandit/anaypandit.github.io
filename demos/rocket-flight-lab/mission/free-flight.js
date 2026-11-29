@@ -78,7 +78,9 @@ function integrate(pair, s, dt) {
 }
 const frames = [[body(boosterCenter), body(boosterCenter + centerSpacing)]];
 for (let i = 0; i < Math.ceil(flightSeconds(60) / step); i++) {
-  frames.push(integrate(frames[i], i * step, step));
+  const pair = integrate(frames[i], i * step, step);
+  frames.push(pair);
+  if (pair.every(stage => stage.grounded)) break;
 }
 function stagesAt(seconds) {
   const index = Math.floor(seconds / step), remainder = seconds - index * step;
@@ -92,15 +94,15 @@ function fix(body) {
   return { ...offsetFix(launchSite, body.east, 0, body.height), grounded: body.grounded };
 }
 export function freeFlightPosition(replayTime) {
-  const t = Math.min(60, Math.max(0, replayTime));
+  const t = Math.min(freeFlightEnd.frame, Math.max(0, replayTime));
   const seconds = flightSeconds(t), attached = seconds < release;
   const [booster, upper] = stagesAt(seconds);
   const boosterLight = t >= 3 && !booster.grounded ? boosterInput(seconds) : 0;
   const upperLight = upper.grounded ? 0 : upperInput(seconds);
   const boosterPhase = t < 3 ? 'On launch stand' : attached ? 'Powered ascent'
-    : booster.grounded ? 'Surface contact' : active(seconds, relight) ? 'Booster relight'
+    : booster.grounded ? 'Impact' : active(seconds, relight) ? 'Booster relight'
     : active(seconds, descentPulse) ? 'Descent pulse' : 'Unguided coast';
-  const upperPhase = attached ? 'Attached' : upper.grounded ? 'Surface contact'
+  const upperPhase = attached ? 'Attached' : upper.grounded ? 'Impact'
     : upperLight ? 'Upper-stage firing' : 'Unguided coast';
   return {
     seconds, attached, booster: fix(booster), upper: fix(upper),
@@ -121,16 +123,25 @@ function contactChapter(stage, name) {
   // Shared links retain eight decimal places of elapsed time. Round toward
   // contact so reopening one selects the same chapter and its resting pose.
   const elapsed = Math.ceil(end * 1e8) / 1e8;
-  return [[replayFrame(elapsed, 'physics'), name + ' contact', name + ' reaches the surface',
-    'Motion stops at the first contact between the stage silhouette and the model surface.']];
+  const title = name + ' impact';
+  const other = stage === 0 ? 'upper stage' : 'booster';
+  const note = stagesAt(elapsed)[1 - stage].grounded
+    ? 'The ' + name.toLowerCase() + ' reaches the surface. Both stage simulations have ended at their respective impacts.'
+    : 'The ' + name.toLowerCase() + ' reaches the surface here. Its simulation ends at impact while the ' + other + ' continues in flight.';
+  return [[replayFrame(elapsed, 'physics'), title, title, note]];
 }
+const impacts = [...contactChapter(0, 'Booster'), ...contactChapter(1, 'Upper stage')];
+// The raw cue clock still accepts older 0–60 links. Visible flight ends as
+// soon as both trajectories have reached their own physical stopping event.
+const finalFrame = impacts.length === 2 ? Math.max(...impacts.map(([frame]) => frame)) : 60;
+export const freeFlightEnd = Object.freeze({ frame: finalFrame, elapsed: flightSeconds(finalFrame) });
 export const freeFlightChapters = [
-  [0, 'On pad', 'On the launch stand', 'Gravity, wind and engine forces determine where each stage comes down.'],
+  [0, 'On pad', 'On the launch stand', 'This unguided experiment follows each stage until impact. Gravity, wind and engine forces determine where it comes down.'],
   [3, 'Liftoff', 'Powered ascent', 'The booster lifts the joined stack. A steady crosswind slowly carries it east.'],
   [17, 'Separation', 'Stage separation', 'The latch releases. Both stages carry their ascent velocity into free flight.'],
   [19, 'Free rotation', 'The booster turns', 'An angular impulse at release starts the booster rotating. Passive damping slows the turn.'],
   [replayFrame(relight[0], 'physics'), 'Booster relight', 'Booster relight', 'The booster engine fires for a fixed interval as the stage turns.'],
   [replayFrame(upperPulse[0], 'physics'), 'Upper-stage firing', 'Upper-stage engine fires', 'The upper engine adds a pulse along its own axis, then shuts down for the coast.'],
   [replayFrame(descentPulse[0], 'physics'), 'Descent pulse', 'The booster fires during descent', 'The booster fires again as it falls. The stage attitude determines which way the force acts.'],
-  ...contactChapter(0, 'Booster'), ...contactChapter(1, 'Upper stage'),
+  ...impacts,
 ].sort((a, b) => a[0] - b[0]);

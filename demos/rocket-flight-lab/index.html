@@ -15,9 +15,9 @@
     <link rel="stylesheet" href="mission/timeline.css?v=timeline-1" />
     <script src="icons.js" defer></script>
     <script type="importmap">
-      {"imports": {"./mission/globe.js": "./mission/globe.js?v=model-notes", "./mission/world-state.js": "./mission/world-state.js?v=lc5", "./mission/free-flight.js": "./mission/free-flight.js?v=model-notes", "./mission/site-surface.js": "./mission/site-surface.js?v=lc5"}}
+      {"imports": {"./mission/globe.js": "./mission/globe.js?v=model-notes", "./mission/world-state.js": "./mission/world-state.js?v=lc5", "./mission/free-flight.js": "./mission/free-flight.js?v=pad-return", "./mission/site-surface.js": "./mission/site-surface.js?v=lc5"}}
     </script>
-    <script type="module" src="mission/deck.js?v=guide"></script>
+    <script type="module" src="mission/deck.js?v=pad-return"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to main content</a>
@@ -38,7 +38,7 @@
             <h1 id="mission-title">Meridian</h1>
           </div>
           <button class="btn primary" id="quickPlay" aria-label="Play mission" title="Play mission"><i data-icon="play"></i></button>
-          <p class="mission-intro"><a id="modelNoteLink" href="#physics-notes">Unguided physics</a><span>LC-5 · Cape Canaveral</span></p>
+          <p class="mission-intro"><a id="modelNoteLink" href="#recovery-notes">Illustrated recovery</a><span>LC-5 · Cape Canaveral</span></p>
         </header>
         <div class="flight-layout">
           <div class="viewer-wrap">
@@ -130,9 +130,9 @@
         <div class="timeline-top">
           <h2 id="timelineTitle">Timeline</h2>
           <div class="timeline-links">
-            <a class="icon-text" id="recoveryLink" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=418&amp;range=65&amp;rate=1&amp;play=1" hidden>Watch illustrated landing</a>
+            <a class="icon-text" id="recoveryLink" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=418&amp;range=65&amp;rate=1&amp;play=1" hidden>Play illustrated pad return</a>
             <label class="mode-select"><span class="sr-only">Flight model</span><select id="flightMode">
-              <option value="physics">Unguided physics</option><option value="illustrated">Illustrated recovery</option>
+              <option value="illustrated">Illustrated recovery</option><option value="physics">Unguided physics</option>
             </select><i data-icon="down"></i></label>
             <button class="icon-text" id="shareView" title="Copy view link"><i data-icon="link"></i>Copy view link</button>
           </div>
@@ -140,10 +140,10 @@
         <div class="mission-transport">
           <button class="square" id="miniPlay" aria-label="Play mission"><i data-icon="play"></i></button>
           <div class="transport-clock">
-            <span id="missionClock">−00:03</span><span aria-hidden="true">/</span><span id="endClock">07:17</span>
+            <span id="missionClock">−00:03</span><span aria-hidden="true">/</span><span id="endClock">11:32</span>
           </div>
           <label for="missionTime" class="sr-only">Mission time</label>
-          <input type="range" id="missionTime" min="-3" max="437" value="-3" step=".01" />
+          <input type="range" id="missionTime" min="-3" max="692" value="-3" step="any" />
           <label class="event-select">
             <i data-icon="timeline"></i>
             <span class="sr-only">Flight event</span><select id="chapters"></select><i data-icon="down"></i>
@@ -269,7 +269,7 @@
             </dl>
             <div class="guide-copy">
               <p>The 21-metre rocket has one engine per stage. Each stage keeps its velocity at separation, then moves independently in a vertical plane pointing east. Engine firings follow a fixed schedule.</p>
-              <p>Gravity and wind stay constant. Drag varies with speed through the air. These assumptions give an exact solution for engine-off coasting. Surface contact ends the flight. The model omits fuel depletion, air-density changes and landing guidance.</p>
+              <p>Gravity and wind stay constant. Drag varies with speed through the air. These assumptions give an exact solution for engine-off coasting. The calculation for each stage ends at its first impact. The model omits fuel depletion, air-density changes and landing guidance.</p>
             </div>
             <div class="guide-resources">
               <div class="note-links"><strong>Explore</strong><div><a href="?flight=physics&amp;met=-3">Open unguided flight</a><a href="?flight=physics&amp;met=91.6&amp;camera=booster&amp;earthPose=-0.4,1.29,35&amp;paths=0">Inspect separation</a></div></div>
@@ -287,12 +287,12 @@
               <div><dt>Booster touchdown</dt><dd><small>T+</small>07:32</dd></div>
             </dl>
             <div class="guide-copy">
-              <p>The replay borrows approximate event times from NASA’s PACE launch on 8 February 2024. Boostback begins at T+02:36. The real Falcon 9 launched from Space Launch Complex 40 and returned to Landing Zone 1.</p>
+              <p>The replay borrows approximate event times from NASA’s PACE launch on 8 February 2024. Boostback begins at T+02:36. The real Falcon 9 launched from Space Launch Complex 40 and returned to Landing Zone 1. NASA Kennedy filmed the landing.</p>
               <p>Meridian’s ascent, flip, powered return and approach to orbit follow authored curves. A short coast after separation uses gravity. The last 72 seconds follow an assumed circular orbit as Earth rotates beneath it.</p>
             </div>
             <div class="guide-resources">
               <div class="note-links"><strong>Watch</strong><div><a id="watchFlight" href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=0&amp;range=75&amp;rate=1&amp;play=1">From launch</a><a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=156&amp;range=65&amp;rate=1&amp;play=1">Boostback</a><a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;met=418&amp;range=65&amp;rate=1&amp;play=1">Landing burn</a></div></div>
-              <div class="note-links"><strong>Sources</strong><div><a href="https://science.nasa.gov/blogs/pace/2024/02/08/key-milestones-for-launch-of-tonights-pace-mission-from-florida/">NASA timeline</a><a href="https://science.nasa.gov/blogs/pace/2024/02/08/the-falcon-9-sticks-its-landing/">Landing report</a><a href="https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=95">Flight profiles</a></div></div>
+              <div class="note-links"><strong>Sources</strong><div><a href="https://science.nasa.gov/blogs/pace/2024/02/08/key-milestones-for-launch-of-tonights-pace-mission-from-florida/">NASA timeline</a><a href="https://science.nasa.gov/blogs/pace/2024/02/08/the-falcon-9-sticks-its-landing/">Landing report</a><a id="paceFootage" href="https://www.youtube.com/watch?v=40hAso0Jfno">NASA landing footage</a><a href="https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=95">Flight profiles</a></div></div>
             </div>
           </article>
           <article class="guide-card" id="imagery-notes" aria-labelledby="imagery-title">

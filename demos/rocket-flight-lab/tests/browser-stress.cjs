@@ -91,6 +91,11 @@ async function run() {
         return bounds.top < innerHeight && bounds.bottom > 0;
       }, id);
     }
+    async function checkAtEndpoint(p) {
+      const atEnd = await p.locator('#missionTime').evaluate(input =>
+        Math.abs(input.valueAsNumber - Number(input.max)) < 1e-7);
+      assert.ok(atEnd, 'scrubber reaches the calculated endpoint');
+    }
     async function checkLaunchView(p) {
       await checkSection(p, 'flight');
       await ready(p);
@@ -99,16 +104,16 @@ async function run() {
       assert.equal(await p.locator('#distanceValue').innerText(), '55 m');
       assert.deepEqual(await p.locator('[data-range][aria-pressed="true"]').evaluateAll(
         buttons => buttons.map(button => button.dataset.range)), ['55']);
-      assert.equal(await p.locator('#flightMode').inputValue(), 'physics');
+      assert.equal(await p.locator('#flightMode').inputValue(), 'illustrated');
       assert.equal(await p.locator('#missionTime').inputValue(), '-3');
       assert.equal(await p.locator('#missionRate').inputValue(), '1');
     }
     await checkLaunchView(page);
-    assert.equal(await page.locator('#missionTime').getAttribute('max'), '437');
-    assert.equal(await page.locator('#endClock').innerText(), '07:17');
+    assert.equal(await page.locator('#missionTime').getAttribute('max'), '692');
+    assert.equal(await page.locator('#endClock').innerText(), '11:32');
     assert.equal(await page.locator('#flightMode option[value="physics"]').innerText(), 'Unguided physics');
     assert.equal(await page.locator('#flightMode option[value="illustrated"]').innerText(), 'Illustrated recovery');
-    assert.equal(await page.locator('#chapters option').filter({hasText: 'Booster relight'}).count(), 1);
+    assert.equal(await page.locator('#chapters option').filter({hasText: 'Touchdown'}).count(), 1);
     const watchLinks = await page.locator('a[href]').evaluateAll(links => links.map(link => new URL(link.href))
       .filter(url => url.origin === location.origin && url.pathname === location.pathname && url.search)
       .map(url => ({ href: url.href, rate: url.searchParams.get('rate') })));
@@ -159,9 +164,13 @@ async function run() {
     await checkSection(page, 'flight');
     await ready();
     const modelNoteLink = page.locator('#modelNoteLink');
-    assert.equal(await modelNoteLink.innerText(), 'Unguided physics');
+    assert.equal(await modelNoteLink.innerText(), 'Illustrated recovery');
     await modelNoteLink.click();
-    await checkGuideAnchor(page, 'physics-notes');
+    await checkGuideAnchor(page, 'recovery-notes');
+    const nasaFilm = page.locator('#paceFootage');
+    assert.equal(await nasaFilm.isVisible(), true);
+    assert.match(await nasaFilm.innerText(), /NASA|PACE/i);
+    assert.equal(await nasaFilm.getAttribute('href'), 'https://www.youtube.com/watch?v=40hAso0Jfno');
     await page.goBack();
     await checkSection(page, 'flight');
     const notes = await context.newPage();
@@ -188,7 +197,6 @@ async function run() {
     const earthBounds = await phone.locator('#globeCanvas').boundingBox();
     assert.ok(earthBounds.width >= 250 && earthBounds.height >= 200 && earthBounds.y < 697);
     const eventPicker = phone.getByRole('combobox', {name: 'Flight event'});
-    await phone.locator('#flightMode').selectOption('illustrated');
     await eventPicker.selectOption({label: await eventPicker.locator('option').filter({hasText: 'Touchdown'}).innerText()});
     assert.equal(await phone.locator('#missionTime').inputValue(), '452');
     assert.equal(await phone.locator('#boosterState').innerText(), 'Landed');
@@ -229,7 +237,7 @@ async function run() {
     await phone.close();
     console.log('PASS 320 px mobile close-up launch view, Vehicle inspector and flight navigation');
     const flight = page.locator('#flightMode');
-    assert.equal(await flight.inputValue(), 'physics', 'the flight tab opens the unguided experiment');
+    assert.equal(await flight.inputValue(), 'illustrated', 'the flight deck opens on the pad recovery');
     const oldSession = await browser.newPage({
       storageState: { cookies: [], origins: [{ origin: base.origin, localStorage: [{
         name: 'rfl-meridian-session-2',
@@ -244,12 +252,12 @@ async function run() {
     await checkSection(oldSession, 'flight');
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
     assert.equal(await oldSession.locator('#flightMode').inputValue(), 'physics');
-    assert.equal(await oldSession.locator('#missionTime').inputValue(), await oldSession.locator('#missionTime').getAttribute('max'));
+    await checkAtEndpoint(oldSession);
     assert.equal(await oldSession.locator('#worldMode').inputValue(), 'upper');
     assert.equal(await oldSession.locator('#missionRate').inputValue(), '1', 'legacy saved physics speed is ignored');
     await oldSession.goto(new URL('?flight=unknown', base).href);
     await oldSession.waitForFunction(() => document.getElementById('rendererStatus').hidden);
-    assert.equal(await oldSession.locator('#flightMode').inputValue(), 'physics');
+    assert.equal(await oldSession.locator('#flightMode').inputValue(), 'illustrated');
     assert.equal(Number(await oldSession.locator('#missionTime').inputValue()), -3);
     await oldSession.addInitScript(() => {
       if (!location.search) localStorage.setItem('rfl-meridian-session-3-illustrated',
@@ -323,7 +331,7 @@ async function run() {
         do { now = await nextFrame(); } while (now - wallStart < 1100);
         const missionDelta = Number(scrubber.value) - missionStart;
         play.click();
-        return { wallDelta: (now - wallStart) / 1000, missionDelta, step: Number(scrubber.step) };
+        return { wallDelta: (now - wallStart) / 1000, missionDelta, step: Number(scrubber.step) || 0 };
       });
       assert.ok(Math.abs(measured.missionDelta - rate * measured.wallDelta) <= measured.step + 0.1,
         mode + ' ' + rate + '× should run at the advertised speed: ' + JSON.stringify(measured));
@@ -467,7 +475,7 @@ async function run() {
             optionTimes.some((start, i) => i > 0 && start <= optionTimes[i - 1])) {
           throw new Error('Mission event picker differs from the flight schedule');
         }
-        const min = Number(scrubber.min), max = Number(scrubber.max), step = Number(scrubber.step);
+        const min = Number(scrubber.min), max = Number(scrubber.max), step = Number(scrubber.step) || 0.01;
         const ticks = Math.floor((max - min) / step) + 1;
         let mismatch = 0;
         for (let i = 0; i < 300; i++) {
@@ -515,6 +523,28 @@ async function run() {
       }, mode);
       assert.deepEqual(inconsistentLabels, [], mode + ' flight status matches both stages');
       await page.locator('#worldMode').selectOption('booster');
+      if (mode === 'physics') {
+        assert.equal(await modelNoteLink.getAttribute('href'), '#physics-notes');
+        assert.equal(await page.locator('#chapters option').filter({hasText: 'Booster relight'}).count(), 1);
+        const chapter = page.locator('#chapters');
+        const boosterImpact = chapter.locator('option').filter({hasText: 'Booster impact'});
+        const upperImpact = chapter.locator('option').filter({hasText: 'Upper stage impact'});
+        await chapter.selectOption(await boosterImpact.getAttribute('value'));
+        assert.equal(await page.locator('#boosterState').innerText(), 'Impact');
+        assert.notEqual(await page.locator('#upperState').innerText(), 'Impact');
+        assert.match(await page.locator('#chapterTitle').innerText(), /booster.*impact/i);
+        assert.equal(await page.locator('#missionClock').innerText(), '04:35');
+        const boosterNote = await page.locator('#chapterNote').innerText();
+        await chapter.selectOption(await upperImpact.getAttribute('value'));
+        assert.equal(await page.locator('#boosterState').innerText(), 'Impact');
+        assert.equal(await page.locator('#upperState').innerText(), 'Impact');
+        assert.match(await page.locator('#chapterTitle').innerText(), /upper stage.*impact/i);
+        assert.notEqual(await page.locator('#chapterNote').innerText(), boosterNote);
+        assert.equal(await page.locator('#missionClock').innerText(), '05:26');
+        assert.equal(await page.locator('#endClock').innerText(), '05:26');
+        assert.equal(await page.locator('#miniPlay').getAttribute('aria-label'), 'Replay mission');
+        await checkAtEndpoint(page);
+      }
       await page.locator('#chapters').selectOption({ index: await page.locator('#chapters option').count() - 1 });
       await page.locator('#globeCanvas').scrollIntoViewIfNeeded();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -530,7 +560,7 @@ async function run() {
       assert.equal(await canvas.evaluate(c => c === document.getElementById('globeCanvas')), true);
       console.log('PASS', mode, '300 timeline seeks, 300 target selections, 300 distance changes and explicit sharing');
     }
-    assert.deepEqual(signatures, ['Surface contact', 'Landed']);
+    assert.deepEqual(signatures, ['Impact', 'Landed']);
     assert.equal(await modelNoteLink.innerText(), 'Illustrated recovery');
     await modelNoteLink.click();
     await checkGuideAnchor(page, 'recovery-notes');
@@ -570,7 +600,45 @@ async function run() {
     await page.goto(new URL('?flight=physics&camera=site&at=47', base).href);
     await ready();
     assert.equal(await flight.inputValue(), 'physics');
-    assert.match(await page.locator('#boosterState').innerText(), /contact/i);
+    assert.equal(await page.locator('#boosterState').innerText(), 'Impact');
+    for (const query of [
+      '?flight=physics&at=60',
+      '?flight=physics&focus=world&camera=booster&met=437&range=65&rate=1',
+    ]) {
+      await page.goto(new URL(query, base).href);
+      await ready();
+      assert.equal(await flight.inputValue(), 'physics');
+      assert.equal(await page.locator('#upperState').innerText(), 'Impact');
+      assert.equal(await page.locator('#missionClock').innerText(), '05:26');
+      assert.equal(await page.locator('#miniPlay').getAttribute('aria-label'), 'Replay mission');
+      await checkAtEndpoint(page);
+    }
+    await page.locator('#miniPlay').click();
+    await page.waitForFunction(() => document.getElementById('playStatus').textContent === 'Playing'
+      && Number(document.getElementById('missionTime').value) < 1);
+    await page.locator('#miniPlay').click();
+    await page.locator('#missionTime').focus();
+    await page.keyboard.press('End');
+    assert.equal(await page.locator('#upperState').innerText(), 'Impact');
+    assert.equal(await page.locator('#recoveryLink').isVisible(), true);
+    const earthAtImpact = await page.locator('#globeCanvas').elementHandle();
+    await page.locator('#recoveryLink').click();
+    await page.waitForFunction(() => document.getElementById('flightMode').value === 'illustrated'
+      && document.getElementById('playStatus').textContent === 'Playing');
+    assert.equal(await earthAtImpact.evaluate(canvas => canvas === document.getElementById('globeCanvas')), true);
+    assert.equal(await page.locator('#earthPanel').getAttribute('aria-modal'), 'true');
+    assert.equal(await page.locator('#worldMode').inputValue(), 'booster');
+    assert.equal(await page.locator('#missionRate').inputValue(), '1');
+    const approach = Number(await page.locator('#missionTime').inputValue());
+    assert.ok(approach >= 418 && approach < 452, 'impact recovery link plays the illustrated pad approach');
+    const approachUrl = new URL(page.url());
+    assert.equal(approachUrl.searchParams.get('flight'), 'illustrated');
+    assert.equal(approachUrl.searchParams.get('met'), '418');
+    const touchdownOption = page.locator('#chapters option').filter({hasText: 'Touchdown'});
+    await page.locator('#chapters').selectOption(await touchdownOption.getAttribute('value'));
+    assert.equal(await page.locator('#boosterState').innerText(), 'Landed');
+    assert.equal(await page.locator('#landingLabel').isVisible(), true);
+    console.log('PASS impact events, precise terminal clock, old shared times, replay restart and in-place recovery comparison');
     await page.goto(new URL('?flight=physics&focus=vehicle&mode=hangar&detail=payload&explode=1', base).href);
     await page.waitForFunction(() => document.querySelector('#rendererStatus').hidden);
     await page.locator('#vehicleCanvas').focus();
@@ -641,7 +709,7 @@ async function run() {
         () => document.querySelector('#miniPlay').getAttribute('aria-label') === 'Replay mission',
         null, { timeout: 30000 },
       );
-      assert.equal(await page.locator('#boosterState').textContent(), mode === 'illustrated' ? 'Landed' : 'Surface contact');
+      assert.equal(await page.locator('#boosterState').textContent(), mode === 'illustrated' ? 'Landed' : 'Impact');
     }
     const hiddenEnd = await page.evaluate(() => window.drawCounts.vehicleCanvas || 0);
     assert.equal(hiddenEnd, hiddenStart);

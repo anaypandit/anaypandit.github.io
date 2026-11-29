@@ -3,7 +3,7 @@ import { createVehicleCamera } from './vehicle-camera.js';
 import { missionPosition, launchSite } from './world-state.js';
 import { siteImagery } from './site-surface.js';
 import { missionSeconds, replayFrame, boundsFor, formatTime } from './mission-clock.js';
-import { freeFlightPosition, freeFlightChapters } from './free-flight.js';
+import { freeFlightPosition, freeFlightChapters, freeFlightEnd } from './free-flight.js';
 const $ = (id) => document.getElementById(id);
 const sections = [...document.querySelectorAll('.section-nav a')].map(link => [link, document.querySelector(link.hash)]);
 const locator = siteImagery.find(layer => layer.file === 'cape-canaveral');
@@ -88,7 +88,11 @@ const legacyMoment = !requestedFlight && ['at', 'met'].some(key => {
   const value = params.get(key);
   return value !== null && value.trim() !== '' && Number.isFinite(Number(value));
 });
-let flightMode = hasExplicitFlight ? requestedFlight : legacyMoment ? 'illustrated' : 'physics';
+let flightMode = requestedFlight === 'physics' ? 'physics' : 'illustrated';
+const unguidedBounds = { start: boundsFor('physics').start, end: freeFlightEnd.elapsed };
+const playbackBounds = () => flightMode === 'physics'
+  ? unguidedBounds
+  : boundsFor('illustrated');
 const sessionKey = mode => 'rfl-meridian-session-3-' + mode;
 function readSession(key) {
   try {
@@ -124,13 +128,17 @@ const at = params.get('at');
 const met = params.get('met');
 let chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
 if (at !== null && at !== '' && Number.isFinite(+at)) time = Math.max(0, Math.min(60, +at));
-let elapsed = missionSeconds(time, flightMode);
+let elapsed;
 function setElapsed(seconds) {
-  const { start, end } = boundsFor(flightMode);
+  const { start, end } = playbackBounds();
   elapsed = Math.max(start, Math.min(end, seconds));
-  time = replayFrame(elapsed, flightMode);
+  // Shared mission times retain eight decimal places.
+  if (flightMode === 'physics' && end - elapsed < 0.5e-8) {
+    elapsed = end;
+    time = freeFlightEnd.frame;
+  } else time = replayFrame(elapsed, flightMode);
 }
-if (met !== null && met !== '' && Number.isFinite(+met)) setElapsed(+met);
+setElapsed(met !== null && met !== '' && Number.isFinite(+met) ? +met : missionSeconds(time, flightMode));
 const cameras = {};
 const detailNames = ['stack', 'payload', 'joint', 'gear', 'aft'];
 const aftPose = [0, 0.03, 1.15];
@@ -218,7 +226,7 @@ function draw() {
   }
   $('worldCameraTag').textContent = worldMode === 'site' ? 'CAPE CANAVERAL / SITE' : time < 17 ? 'MERIDIAN / STACK' : worldMode === 'booster' ? 'MERIDIAN / BOOSTER' : 'MERIDIAN / UPPER STAGE';
   if (canDraw('vehicle')) vehicle?.render(time, 'hangar', exploded, detail);
-  const stamp = formatTime(elapsed), { start, end } = boundsFor(flightMode);
+  const stamp = formatTime(elapsed), { start, end } = playbackBounds();
   $('clockPrefix').textContent = elapsed < 0 ? 'T−' : 'T+';
   $('flightElapsed').textContent = stamp.replace('−', '');
   $('missionTime').value = elapsed;
@@ -236,10 +244,8 @@ function draw() {
   const coast = flightMode === 'illustrated' ? coastNotes[state.boosterPhase] : undefined;
   const title = coast?.[0] ?? chapters[chapter][2];
   const note = coast?.[1] ?? chapters[chapter][3];
-  if ($('chapterNote').textContent !== note) {
-    $('chapterTitle').textContent = title;
-    $('chapterNote').textContent = note;
-  }
+  if ($('chapterTitle').textContent !== title) $('chapterTitle').textContent = title;
+  if ($('chapterNote').textContent !== note) $('chapterNote').textContent = note;
   $('boosterState').textContent = state.boosterPhase;
   $('upperState').textContent = state.upperPhase;
   $('recoveryLink').hidden = flightMode !== 'physics' || !state.booster.grounded;
@@ -256,15 +262,16 @@ function draw() {
   }
 }
 function updatePlay() {
-  const name = playing ? 'Pause mission' : time >= 60 ? 'Replay mission' : 'Play mission',
-    glyph = icon(playing ? 'pause' : time >= 60 ? 'reset' : 'play');
+  const complete = elapsed >= playbackBounds().end;
+  const name = playing ? 'Pause mission' : complete ? 'Replay mission' : 'Play mission',
+    glyph = icon(playing ? 'pause' : complete ? 'reset' : 'play');
   $('playMission').innerHTML = glyph + '<span>' + name + '</span>';
   $('miniPlay').innerHTML = glyph;
   $('miniPlay').setAttribute('aria-label', name);
   $('quickPlay').innerHTML = glyph;
   $('quickPlay').setAttribute('aria-label', name);
   $('quickPlay').title = name;
-  $('playStatus').textContent = playing ? 'Playing' : time >= 60 ? 'Complete' : time === 0 ? 'Ready' : 'Paused';
+  $('playStatus').textContent = playing ? 'Playing' : complete ? 'Complete' : time === 0 ? 'Ready' : 'Paused';
   $('playStatus').classList.toggle('running', playing);
 }
 function pause() {
@@ -286,7 +293,7 @@ function toggle() {
     pause();
     return;
   }
-  if (time >= 60) setElapsed(boundsFor(flightMode).start);
+  if (elapsed >= playbackBounds().end) setElapsed(playbackBounds().start);
   if (expanded === $('vehiclePanel')) expand(expanded);
   playing = true;
   sessionEngaged = true;
@@ -297,7 +304,7 @@ function toggle() {
     setElapsed(elapsed + ((now - last) / 1000) * rate);
     last = now;
     draw();
-    if (time >= 60) pause();
+    if (elapsed >= playbackBounds().end) pause();
     else frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);
@@ -308,7 +315,7 @@ function buildChapters() {
   modelLink.textContent = $('flightMode').selectedOptions[0].textContent;
   modelLink.setAttribute('href', flightMode === 'physics' ? '#physics-notes' : '#recovery-notes');
   chapter = -1;
-  const { start, end } = boundsFor(flightMode);
+  const { start, end } = playbackBounds();
   $('missionTime').min = start;
   $('missionTime').max = end;
   $('endClock').textContent = formatTime(end);
@@ -322,18 +329,40 @@ function buildChapters() {
 $('chapters').onchange = () => seek(missionSeconds(Number($('chapters').value), flightMode));
 $('flightMode').value = flightMode;
 buildChapters();
-$('flightMode').onchange = (e) => {
+function selectFlight(mode, seconds) {
   pause();
-  flightMode = e.target.value;
-  elapsed = missionSeconds(time, flightMode);
+  flightMode = mode;
+  $('flightMode').value = mode;
+  setElapsed(seconds);
+  buildChapters();
+  draw();
+  updatePlay();
+  persist();
+}
+$('flightMode').onchange = (e) => {
+  const mode = e.target.value;
+  selectFlight(mode, missionSeconds(time, mode));
   const url = new URL(location.href);
   url.searchParams.set('flight', flightMode);
   if (url.searchParams.has('met')) url.searchParams.set('met', String(Number(elapsed.toFixed(8))));
   url.searchParams.delete('play');
   history.replaceState(null, '', url);
-  buildChapters();
+};
+$('recoveryLink').onclick = e => {
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  e.preventDefault();
+  const url = new URL(e.currentTarget.href);
+  selectFlight('illustrated', Number(url.searchParams.get('met')));
+  worldMode = $('worldMode').value = url.searchParams.get('camera');
+  rate = Number(url.searchParams.get('rate'));
+  $('missionRate').value = rate;
+  stopDistanceMove();
+  globe?.orbit.setDistance(Number(url.searchParams.get('range')));
+  if (!expanded) expand($('earthPanel'));
+  history.replaceState(null, '', url);
   draw();
-  persist();
+  $('miniPlay').focus({ preventScroll: true });
+  toggle();
 };
 $('detailFocus').value = detail;
 $('detailFocus').onchange = (e) => {
@@ -353,6 +382,12 @@ $('missionRate').value = rate;
 $('playMission').onclick = $('miniPlay').onclick = $('quickPlay').onclick = toggle;
 $('missionTime').oninput = (e) => seek(+e.target.value);
 $('missionTime').onkeydown = e => {
+  if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault();
+    const { start, end } = playbackBounds();
+    seek(e.key === 'Home' ? start : end);
+    return;
+  }
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
   const step = e.shiftKey ? 10 : 1;
@@ -649,4 +684,4 @@ updatePlay();
 selectSection();
 await (globeReady ?? vehicleReady);
 draw();
-if (params.get('play') === '1' && !document.hidden && !$('flight').hidden && expanded !== $('vehiclePanel') && time < 60) toggle();
+if (params.get('play') === '1' && !document.hidden && !$('flight').hidden && expanded !== $('vehiclePanel') && elapsed < playbackBounds().end) toggle();
