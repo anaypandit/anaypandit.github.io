@@ -1,0 +1,304 @@
+/* The same transport sits below the deck and inside each expanded camera. */
+.timeline-panel {
+  --playback-paper: var(--surface, #fffefa);
+  --playback-ink: var(--ink, #19211f);
+  --playback-muted: var(--muted, #525e57);
+  --playback-line: #c9cec8;
+  --playback-accent: var(--accent, #b73d21);
+  --playback-fill: #d84a25;
+  --playback-inverse: #fffefa;
+  --playback-mono: var(--mono, "IBM Plex Mono", monospace);
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 20px clamp(16px, 2vw, 30px) 14px;
+  color: var(--playback-ink);
+  background: var(--playback-paper);
+  border: 1px solid var(--playback-line);
+  border-radius: 12px;
+}
+.timeline-top, .timeline-links, .mission-transport {
+  display: flex;
+  align-items: center;
+}
+.timeline-top {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 18px;
+}
+.timeline-top h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: inherit;
+  font-size: 1.22rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+}
+.timeline-top h2 .icon {
+  width: 19px;
+  height: 19px;
+}
+.timeline-links {
+  gap: 4px 14px;
+  flex-wrap: wrap;
+}
+.timeline-top :is(.icon-text, .mode-select select),
+.mission-transport .speed-select select {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  color: inherit;
+  background: transparent;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.timeline-top .icon-text {
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  color: var(--playback-muted);
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.timeline-top .icon-text .icon {
+  width: 15px;
+  height: 15px;
+}
+.timeline-top .icon-text:hover { color: var(--playback-accent); }
+.timeline-panel :is(.mode-select, .speed-select) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--playback-ink);
+}
+.timeline-panel :is(.mode-select, .speed-select) select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 5px 26px 5px 9px;
+  color: inherit;
+  background: var(--playback-paper);
+  border: 1px solid var(--playback-line);
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.timeline-panel :is(.mode-select, .speed-select) .icon {
+  position: absolute;
+  right: 8px;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+.mission-transport {
+  gap: clamp(8px, 1.3vw, 18px);
+  margin: 11px 0 14px;
+}
+.mission-transport .square {
+  display: inline-grid;
+  flex: 0 0 40px;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--playback-inverse);
+  background: var(--playback-ink);
+  cursor: pointer;
+}
+.mission-transport .square:hover { background: var(--playback-accent); }
+.mission-transport .square .icon { width: 16px; height: 16px; }
+.mission-transport .square .play { fill: currentColor; }
+.mission-clock, .end-clock { font: 400 .75rem/1 var(--playback-mono); white-space: nowrap; }
+.mission-clock { color: var(--playback-ink); }
+.end-clock { color: var(--playback-muted); }
+#missionTime {
+  --played: 0%;
+  display: block;
+  flex: 1 1 100px;
+  width: 100%;
+  min-width: 32px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+#missionTime::-webkit-slider-runnable-track {
+  height: 5px;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--playback-fill) var(--played), var(--playback-line) var(--played));
+}
+#missionTime::-moz-range-track { height: 5px; background: var(--playback-line); border-radius: 2px; }
+#missionTime::-moz-range-progress { height: 5px; background: var(--playback-fill); border-radius: 2px; }
+#missionTime::-webkit-slider-thumb {
+  width: 12px;
+  height: 16px;
+  margin-top: -5.5px;
+  border: 2px solid var(--playback-paper);
+  border-radius: 4px;
+  background: var(--playback-fill);
+  box-shadow: 0 0 0 1px var(--playback-fill);
+  -webkit-appearance: none;
+}
+#missionTime::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 12px;
+  height: 16px;
+  border: 2px solid var(--playback-paper);
+  border-radius: 4px;
+  background: var(--playback-fill);
+  box-shadow: 0 0 0 1px var(--playback-fill);
+}
+@media (min-width: 720px) {
+  #missionTime {
+    /* Twelve divisions on the one-minute replay clock. */
+    background: repeating-linear-gradient(to right, var(--playback-line) 0 1px, transparent 1px calc(100% / 12))
+      center calc(50% + 7px) / calc(100% - 12px) 3px no-repeat;
+  }
+}
+.timeline-panel .speed-select select {
+  min-width: 55px;
+  font: 400 .75rem/1 var(--playback-mono);
+}
+#chapters {
+  display: grid;
+  grid-template-columns: repeat(var(--chapter-count, 9), minmax(99px, 1fr));
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--playback-line) transparent;
+}
+#chapters button {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 7px;
+  min-height: 71px;
+  min-width: 0;
+  padding: 16px 8px 6px 1px;
+  border: 0;
+  border-radius: 0;
+  color: var(--playback-ink);
+  background: transparent;
+  font-family: inherit;
+  font-size: .91rem;
+  font-weight: 600;
+  line-height: 1.12;
+  text-align: left;
+  overflow-wrap: normal;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+#chapters button::before {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  content: '';
+  background: var(--playback-line);
+}
+#chapters button::after {
+  position: absolute;
+  top: 3px;
+  left: 1px;
+  width: 1px;
+  height: 6px;
+  content: '';
+  background: var(--playback-muted);
+}
+#chapters button small {
+  margin: 0;
+  color: var(--playback-muted);
+  font: 400 .75rem/1 var(--playback-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .015em;
+}
+#chapters button:is(:hover, [aria-current]) { color: var(--playback-accent); }
+#chapters button[aria-current] small { color: inherit; }
+#chapters button[aria-current]::after {
+  top: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--playback-fill);
+}
+#chapters button:has(~ [aria-current])::before { background: var(--playback-fill); }
+#chapters button:focus-visible { outline-offset: -2px; }
+
+.view-panel.expanded .timeline-panel {
+  --playback-paper: #151b1e;
+  --playback-ink: #f4f4ee;
+  --playback-muted: #b5bebc;
+  --playback-line: #474f51;
+  --playback-accent: #ffab87;
+  --playback-fill: #f07950;
+  --playback-inverse: #101719;
+  flex: none;
+  border: 0;
+  border-top: 1px solid var(--playback-line);
+  border-radius: 0;
+  padding-block: 10px 6px;
+  color: var(--playback-ink);
+  color-scheme: dark;
+}
+.expanded .mission-transport { margin-block: 5px 6px; }
+.expanded #chapters button { min-height: 58px; padding-top: 15px; }
+
+@media (max-width: 640px) {
+  .timeline-panel { padding: 13px 14px 9px; }
+  .timeline-links { gap: 3px 12px; }
+  .timeline-top h2 { font-size: 1.12rem; }
+  .expanded .timeline-top h2 { display: none; }
+  .mission-transport { gap: 9px; margin: 7px 0; }
+  .mission-transport .square { flex-basis: 36px; width: 36px; height: 36px; }
+  #chapters { grid-template-columns: repeat(var(--chapter-count, 9), 103px); }
+  #chapters button { min-height: 65px; }
+}
+@media (max-width: 410px) {
+  .timeline-panel .end-clock { display: none; }
+  .timeline-panel .timeline-top { gap: 3px 5px; }
+  .timeline-links { column-gap: 5px; }
+  .timeline-top .mode-select select { padding-inline: 6px 22px; }
+  .timeline-top #shareView:has(.icon) {
+    width: 34px;
+    justify-content: center;
+    font-size: 0;
+  }
+  .expanded .timeline-links { width: 100%; justify-content: space-between; }
+}
+@media (max-width: 360px) {
+  .timeline-top h2 { font-size: 1rem; }
+  .timeline-top .mode-select select { font-size: .8125rem; }
+}
+@media (max-height: 475px) and (orientation: landscape) {
+  .view-panel.expanded .timeline-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 12px;
+    padding: 4px 14px 3px;
+  }
+  .expanded .timeline-top { grid-column: 2; grid-row: 1; }
+  .expanded .timeline-top h2 { display: none; }
+  .expanded .mission-transport { grid-column: 1; grid-row: 1; margin: 0; }
+  .expanded #chapters { grid-column: 1 / -1; }
+  .expanded #chapters button { min-height: 49px; gap: 3px; font-size: .8rem; }
+}

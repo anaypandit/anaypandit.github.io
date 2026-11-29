@@ -27,6 +27,7 @@ const icons = {
   pin: '<path d="m15 3 6 6-3 1-4 4v3l-2 2-7-7 2-2h3l4-4zM4 20l5-5"/>',
   book: '<path d="M12 6c-3-2-7-3-10-2v14c3-1 7 0 10 2 3-2 7-3 10-2V4c-3-1-7 0-10 2zm0 0v14"/>',
   check: '<path d="m12 2 8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z"/><path d="m8 12 3 3 5-6"/>',
+  link: '<path d="m9 15 6-6m-5-2 2-2a4 4 0 0 1 6 6l-2 2m-2 4-2 2a4 4 0 0 1-6-6l2-2"/>',
 };
 function icon(name) {
   return (

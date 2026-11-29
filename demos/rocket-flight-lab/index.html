@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0c0f12" />
+    <meta name="theme-color" content="#f5f5ef" />
     <meta
       name="description"
       content="Watch a 21-meter, two-stage rocket fly above Cape Canaveral on a true-scale Earth. Follow free flight or explore the illustrated boostback and pad landing."
@@ -12,41 +12,210 @@
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="mission.css" />
+    <link rel="stylesheet" href="mission/timeline.css" />
     <script src="icons.js" defer></script>
     <script type="module" src="mission/deck.js"></script>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to mission</a>
-    <header class="site-header">
-      <div class="header-inner">
-        <a class="brand" href="index.html"><img src="assets/mark.svg" alt="" />Rocket Flight Lab</a>
-        <nav aria-label="Flight deck"><a href="#views">Mission</a><a href="#regionTitle">Site map</a></nav>
-        <a class="source" href="https://github.com/anaypandit/rocket-flight-lab"
-          ><i data-icon="github"></i><span>Source</span><i data-icon="external"></i
-        ></a>
+    <a class="skip" href="#main">Skip to flight deck</a>
+    <header class="masthead">
+      <div class="mast-inner">
+        <a class="brand" href="./"><img src="assets/mark.svg" width="31" height="31" alt="" />Rocket Flight Lab</a>
+        <nav class="section-nav" aria-label="Explore Meridian">
+          <a href="#flight" aria-current="location">Flight deck</a><a href="#vehicle">Vehicle</a><a href="#site">Launch site</a>
+        </nav>
+        <a class="source-link" aria-label="Rocket Flight Lab on GitHub" href="https://github.com/anaypandit/rocket-flight-lab"><i data-icon="github"></i><span>GitHub</span></a>
       </div>
     </header>
-    <main id="main" class="shell mission">
-      <div class="intro">
-        <div>
-          <div class="eyebrow"><span class="signal-bars" aria-hidden="true"></span> Mission control</div>
-          <h1>Meridian flight deck</h1>
-          <p class="intro-meta">
-            <span class="vehicle-id">RFL–02</span><span class="meta-divider"></span>Cape Canaveral, Florida
-          </p>
-        </div>
-        <div class="primary-actions">
-          <button class="btn" id="inspect"><i data-icon="cube"></i>Inspect vehicle</button
-          ><button class="btn primary" id="playMission">
-            <i data-icon="play"></i><span>Play mission</span>
-          </button>
-        </div>
-      </div>
+    <main id="main" class="shell">
+      <section id="flight" aria-labelledby="mission-title">
+        <header class="mission-heading">
+          <div>
+            <div class="mission-id"><span class="identity-lines" aria-hidden="true"></span> Mission RFL–02</div>
+            <h1 id="mission-title">Meridian</h1>
+          </div>
+          <button class="btn primary" id="quickPlay" aria-label="Play mission" title="Play mission"><i data-icon="play"></i></button>
+          <p class="mission-intro">Flight simulation<span>Cape Canaveral, Florida</span></p>
+        </header>
+        <div class="flight-layout">
+          <div class="viewer-wrap">
       <div class="mission-views" id="views">
+        <section class="panel view-panel" id="earthPanel" aria-labelledby="earthTitle">
+          <header class="panel-head">
+            <h2 id="earthTitle"><i data-icon="globe"></i>Earth view</h2>
+            <div class="world-options">
+              <label class="mode-select"
+                ><span class="sr-only">Earth camera target</span
+                ><select id="worldMode">
+                  <option value="booster">Follow booster</option>
+                  <option value="upper">Follow upper stage</option>
+                  <option value="site">Launch site</option></select
+                ><i data-icon="down"></i></label
+              ><button class="path-toggle" id="paths" title="Toggle flight paths and the planetary coordinate grid" aria-pressed="true">
+                <i data-icon="layers"></i>Paths
+              </button>
+            </div>
+          </header>
+          <div class="mission-view globe-window">
+            <canvas
+              id="globeCanvas"
+              tabindex="0"
+              aria-label="Earth and Meridian at true scale. Drag or use arrow keys to orbit. Scroll, pinch, or use plus and minus to change camera distance. Home resets."
+            ></canvas>
+            <div class="camera-corners" aria-hidden="true"></div>
+            <div class="cam-label">
+              <span class="cam-dot"></span><span id="worldCameraTag">EARTH FRAME · 1:1</span>
+            </div>
+            <div class="view-tools">
+              <button data-camera="globe" data-action="zoom-in" aria-label="Zoom Earth in">
+                <i data-icon="plus"></i></button
+              ><button data-camera="globe" data-action="zoom-out" aria-label="Zoom Earth out">
+                <i data-icon="minus"></i></button
+              ><button data-camera="globe" data-action="reset" aria-label="Reset Earth camera">
+                <i data-icon="reset"></i></button
+              ><button data-expand="earthPanel" aria-label="Expand Earth view">
+                <i data-icon="expand"></i>
+              </button>
+            </div>
+            <span class="geo-label" id="geoLabel" hidden>Meridian</span>
+            <span class="site-label launch-label" id="launchLabel" hidden>Launch tower</span>
+            <span class="site-label landing-label" id="landingLabel" hidden>Landing pad</span>
+            <div class="map-legend">
+              <span><b></b>Stack / upper stage</span><span><b></b>Booster</span>
+            </div>
+            <a
+              class="nasa-credit"
+              href="https://github.com/anaypandit/rocket-flight-lab/blob/main/assets/ARTWORK.md"
+              >Earth imagery</a
+            >
+          </div>
+          <div class="distance-tools">
+            <label for="distanceRange">Camera distance <output id="distanceValue" for="distanceRange">55 m</output></label>
+            <input id="distanceRange" type="range" min="0" max="1000" step="1" value="125" aria-label="Camera distance from vehicle" />
+            <div class="distance-presets" aria-label="Camera distance presets">
+              <button type="button" data-range="55">Vehicle</button>
+              <button type="button" data-range="400">Both pads</button>
+              <button type="button" data-range="250000">Coast</button>
+              <button type="button" data-range="24000000">Earth</button>
+            </div>
+          </div>
+          <div class="world-readout"><span id="engineReadout"></span><span id="worldCoords"></span><span id="worldScale"></span></div>
+        </section>
+      </div>
+            <p id="rendererStatus" class="renderer-status" role="status">Loading Earth view…</p>
+          </div>
+          <aside class="flight-console" aria-labelledby="console-title">
+            <header class="console-head"><h2 id="console-title">Flight status</h2><span class="play-status" id="playStatus">Paused</span></header>
+            <div class="mission-clock-block"><span class="label">Mission elapsed time</span>
+              <div class="elapsed"><span class="clock-prefix">T+</span><span id="flightElapsed">00:00</span></div>
+            </div>
+            <div class="mission-copy" aria-live="polite" aria-atomic="true">
+              <h3 id="chapterTitle">On the launch stand</h3>
+              <p id="chapterNote">The booster and upper stage are joined on the launch stand at Cape Canaveral.</p>
+            </div>
+            <button class="inspect-profile" id="profileInspect" aria-label="Inspect Meridian in 3D">
+              <img src="assets/meridian-profile.webp" width="820" height="104" alt="" />
+              <span><i data-icon="cube"></i>Inspect vehicle</span>
+            </button>
+            <dl class="stage-state">
+              <div><dt>Booster</dt><dd id="boosterState">On launch stand</dd></div>
+              <div><dt>Upper stage</dt><dd id="upperState">Attached</dd></div>
+            </dl>
+            <button class="btn primary" id="playMission"><i data-icon="play"></i><span>Play mission</span></button>
+          </aside>
+        </div>
+      <section class="panel timeline-panel" aria-label="Mission playback">
+        <div class="timeline-top">
+          <h2>Timeline</h2>
+          <div class="timeline-links">
+            <label class="mode-select"><span class="sr-only">Flight model</span><select id="flightMode">
+              <option value="physics">Physics flight</option><option value="illustrated">Illustrated mission</option>
+            </select><i data-icon="down"></i></label>
+            <button class="icon-text" id="shareView" title="Copy view link"><i data-icon="link"></i>Copy view link</button>
+          </div>
+        </div>
+        <div class="mission-transport">
+          <button class="square" id="miniPlay" aria-label="Play mission"><i data-icon="play"></i></button
+          ><span class="mission-clock" id="missionClock">00:00</span
+          ><label for="missionTime" class="sr-only">Replay position</label
+          ><input type="range" id="missionTime" min="0" max="60" value="0" step="0.05" /><span
+            class="end-clock"
+            >01:00</span
+          ><label class="speed-select"
+            ><span class="sr-only">Replay speed</span
+            ><select id="missionRate">
+              <option value=".5">0.5×</option>
+              <option selected value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option></select
+            ><i data-icon="down"></i
+          ></label>
+        </div>
+        <div id="chapters" class="chapters" aria-label="Replay chapters"></div>
+      </section>
+      </section>
+      <section class="exhibit" id="vehicle" hidden aria-labelledby="vehicle-heading">
+        <header class="section-heading"><h2 id="vehicle-heading">Vehicle</h2><span class="section-meta">Meridian / RFL–02</span></header>
+        <div class="vehicle-layout">
+          <figure class="vehicle-photo"><img src="assets/meridian-study.webp" alt="Studio view of Meridian’s dark metal airframe and tapered nose fairing." loading="lazy" /></figure>
+          <div class="vehicle-record">
+            <h3>Meridian</h3>
+
+            <dl class="record-grid">
+              <div><dt>Stack height</dt><dd>21.0 <span>m</span></dd></div>
+              <div><dt>Engines by stage</dt><dd>1 + 1</dd></div>
+              <div><dt>Payload</dt><dd>Small satellite</dd></div>
+            </dl>
+            <button class="btn secondary" id="inspect"><i data-icon="cube"></i>Inspect in 3D</button>
+          </div>
+        </div>
+      </section>
+      <section class="exhibit site-section" id="site" hidden aria-labelledby="regionTitle">
+        <header class="section-heading"><h2 id="regionTitle">Launch site</h2><span class="section-meta">Florida / Space Coast</span></header>
+        <div class="site-layout">
+          <div class="site-copy">
+            <h3>Cape Canaveral</h3>
+            <p>The circular landing pad sits about 190 metres east-southeast of the launch tower.</p>
+            <p class="site-note">The pads are fictional placements on satellite and aerial imagery of the real Cape.</p>
+            <a class="text-link" href="?focus=world&amp;camera=site&amp;at=0&amp;range=400"><i data-icon="focus"></i>View both pads</a>
+          </div>
+          <figure class="region-figure">
+            <div class="region-map" role="img" aria-label="Map of Florida’s Space Coast with the Meridian site on Cape Canaveral, Titusville to the northwest, Cocoa Beach to the south, and the Atlantic Ocean to the east.">
+              <span class="region-pin titusville"><b>Titusville</b></span>
+              <span class="region-pin meridian-pad"><b>Meridian site</b></span>
+              <span class="region-pin cocoa-beach"><b>Cocoa Beach</b></span>
+              <span class="region-water">Atlantic Ocean</span>
+            </div>
+            <figcaption><span>North up · 28 Nov 2024</span><a href="https://worldview.earthdata.nasa.gov/?v=-81.14,28.263,-80.205,28.693&amp;t=2024-11-28&amp;l=HLS_S30_Nadir_BRDF_Adjusted_Reflectance">NASA HLS / Sentinel-2</a></figcaption>
+          </figure>
+        </div>
+      </section>
+      <div class="deck-footer">
+        <details class="reference-panel" id="references">
+          <summary>Model notes &amp; sources <i data-icon="down"></i></summary>
+          <div class="reference-grid">
+            <div>
+              <h3>Flight model</h3>
+              <p>Physics flight uses uniform gravity, drag and idealized engine inputs. The illustrated mission shows a planned pad landing and orbital insertion.</p>
+              <a id="watchFlight" href="?flight=physics&amp;focus=world&amp;camera=booster&amp;at=0&amp;range=75&amp;rate=1&amp;play=1">Watch from launch</a>
+              <a href="?flight=physics&amp;focus=world&amp;camera=booster&amp;at=22&amp;range=58&amp;rate=0.5&amp;play=1">Watch boostback at 00:22</a>
+              <a href="https://www.nasa.gov/blogs/commercialcrew/2026/02/13/nasas-spacex-crew-12-launch-milestones/">NASA launch milestones</a>
+            </div>
+            <div>
+              <h3>Earth imagery</h3>
+              <p>NASA Blue Marble, Sentinel-2 and USDA aerial imagery cover the globe, coast and pads. The vehicle and WGS 84 Earth use the same metre scale.</p>
+              <a href="https://github.com/anaypandit/rocket-flight-lab/blob/main/assets/ARTWORK.md">Imagery sources and dates</a>
+              <a href="https://earth-info.nga.mil/?dir=wgs84&amp;action=wgs84">WGS 84 reference frame</a>
+            </div>
+          </div>
+        </details>
+        <a class="footer-credit" href="https://anaypandit.github.io/projects/rocket-flight-lab/">Project story · Anay Pandit</a>
+      </div>
+    </main>
         <section class="panel view-panel" id="vehiclePanel" aria-labelledby="vehicleTitle" hidden>
           <header class="panel-head">
             <h2 id="vehicleTitle"><i data-icon="cube"></i>Vehicle inspector</h2>
-            <span class="micro">Meridian · 21 m</span>
+            <span id="studioShare"></span>
           </header>
           <p class="renderer-status" id="studioStatus" role="status" hidden></p>
           <div class="mission-view vehicle-window">
@@ -90,228 +259,6 @@
             </div>
           </div>
         </section>
-        <section class="panel view-panel" id="earthPanel" aria-labelledby="earthTitle">
-          <header class="panel-head">
-            <h2 id="earthTitle"><i data-icon="globe"></i>Earth &amp; vehicle</h2>
-            <div class="world-options">
-              <label class="mode-select"
-                ><span class="sr-only">Earth camera target</span
-                ><select id="worldMode">
-                  <option value="booster">Follow booster</option>
-                  <option value="upper">Follow upper stage</option>
-                  <option value="site">Launch site</option></select
-                ><i data-icon="down"></i></label
-              ><button class="path-toggle" id="paths" aria-pressed="true">
-                <i data-icon="layers"></i>Paths
-              </button>
-            </div>
-          </header>
-          <div class="mission-view globe-window">
-            <canvas
-              id="globeCanvas"
-              tabindex="0"
-              aria-label="Earth and Meridian at true scale. Drag or use arrow keys to orbit. Scroll, pinch, or use plus and minus to change camera distance. Home resets."
-            ></canvas>
-            <div class="camera-corners" aria-hidden="true"></div>
-            <div class="cam-label">
-              <span class="cam-dot"></span><span id="worldCameraTag">EARTH FRAME · 1:1</span>
-            </div>
-            <div class="view-tools">
-              <button data-camera="globe" data-action="zoom-in" aria-label="Zoom Earth in">
-                <i data-icon="plus"></i></button
-              ><button data-camera="globe" data-action="zoom-out" aria-label="Zoom Earth out">
-                <i data-icon="minus"></i></button
-              ><button data-camera="globe" data-action="reset" aria-label="Reset Earth camera">
-                <i data-icon="reset"></i></button
-              ><button data-expand="earthPanel" aria-label="Expand Earth view">
-                <i data-icon="expand"></i>
-              </button>
-            </div>
-            <span class="geo-label" id="geoLabel" hidden>Meridian</span>
-            <span class="site-label launch-label" id="launchLabel" hidden>Launch tower</span>
-            <span class="site-label landing-label" id="landingLabel" hidden>Landing pad</span>
-            <div class="map-legend">
-              <span><b></b>Stack / upper stage</span><span><b></b>Booster</span>
-            </div>
-            <a
-              class="nasa-credit"
-              href="https://github.com/anaypandit/rocket-flight-lab/blob/main/assets/ARTWORK.md"
-              >Earth imagery ↗</a
-            >
-          </div>
-          <div class="distance-tools">
-            <label for="distanceRange">Camera distance <output id="distanceValue" for="distanceRange">55 m</output></label>
-            <input id="distanceRange" type="range" min="0" max="1000" step="1" value="125" aria-label="Camera distance from vehicle" />
-            <div class="distance-presets" aria-label="Camera distance presets">
-              <button type="button" data-range="55">Vehicle</button>
-              <button type="button" data-range="400">Both pads</button>
-              <button type="button" data-range="250000">Coast</button>
-              <button type="button" data-range="24000000">Earth</button>
-            </div>
-          </div>
-          <div class="world-readout"><span id="engineReadout"></span><span id="worldCoords"></span><span id="worldScale"></span></div>
-        </section>
-      </div>
-      <p id="rendererStatus" class="renderer-status" role="status">Loading 3D cameras…</p>
-      <section class="panel timeline-panel" aria-label="Mission playback">
-        <div class="timeline-top">
-          <h2><i data-icon="timeline"></i>Mission timeline</h2>
-          <div class="timeline-links">
-            <label class="mode-select"><span class="sr-only">Flight model</span><select id="flightMode">
-              <option value="physics">Physics flight</option><option value="illustrated">Illustrated mission</option>
-            </select><i data-icon="down"></i></label>
-            <a class="icon-text" id="watchFlight" href="?flight=physics&amp;focus=world&amp;camera=booster&amp;at=0&amp;range=75&amp;rate=1&amp;play=1"><i data-icon="play"></i>Watch flight</a
-            ><button class="icon-text" id="shareView"><i data-icon="external"></i>Copy view link</button>
-          </div>
-        </div>
-        <div class="mission-transport">
-          <button class="square" id="miniPlay" aria-label="Play mission"><i data-icon="play"></i></button
-          ><span class="mission-clock" id="missionClock">00:00</span
-          ><label for="missionTime" class="sr-only">Replay position</label
-          ><input type="range" id="missionTime" min="0" max="60" value="0" step="0.05" /><span
-            class="end-clock"
-            >01:00</span
-          ><label class="speed-select"
-            ><span class="sr-only">Replay speed</span
-            ><select id="missionRate">
-              <option value=".5">0.5×</option>
-              <option selected value="1">1×</option>
-              <option value="2">2×</option>
-              <option value="4">4×</option></select
-            ><i data-icon="down"></i
-          ></label>
-        </div>
-        <div id="chapters" class="chapters" aria-label="Replay chapters"></div>
-      </section>
-      <div class="mission-details">
-        <section class="panel mission-event">
-          <header class="panel-head">
-            <h2><i data-icon="activity"></i>Mission event</h2>
-            <span class="status-chip"><b></b>Flight time <span id="flightElapsed">00:00</span></span>
-          </header>
-          <div class="mission-copy" aria-live="polite">
-            <h3 id="chapterTitle">Launch ready</h3>
-            <p id="chapterNote">Meridian stands on its Cape Canaveral launch pad.</p>
-          </div>
-          <dl class="stage-state">
-            <div>
-              <dt>First stage</dt>
-              <dd id="boosterState">Attached</dd>
-            </div>
-            <div>
-              <dt>Upper stage</dt>
-              <dd id="upperState">Attached</dd>
-            </div>
-          </dl>
-        </section>
-        <section class="panel">
-          <header class="panel-head">
-            <h2><i data-icon="cube"></i>Vehicle record</h2>
-            <span class="micro">Meridian / RFL–02</span>
-          </header>
-          <dl class="record-grid">
-            <div>
-              <dt>Model height</dt>
-              <dd>21.0 <small>m</small></dd>
-            </div>
-            <div>
-              <dt>Engines per stage</dt>
-              <dd>1 + 1 <small>booster / upper</small></dd>
-            </div>
-            <div>
-              <dt>Payload mission</dt>
-              <dd>Small satellite</dd>
-            </div>
-            <div>
-              <dt>Recovery exhibit</dt>
-              <dd>Pad landing</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-      <section class="panel program-region" aria-labelledby="regionTitle">
-        <header class="panel-head">
-          <h2 id="regionTitle"><i data-icon="globe"></i>Cape Canaveral mission map</h2>
-          <span class="micro">Florida · Atlantic coast</span>
-        </header>
-        <div class="region-layout">
-          <figure class="region-figure">
-            <div class="region-map" role="img" aria-label="Map of Florida’s Space Coast with the Meridian site on Cape Canaveral, Titusville to the northwest, Cocoa Beach to the south, and the Atlantic Ocean to the east.">
-              <span class="region-pin titusville"><b>Titusville</b></span>
-              <span class="region-pin meridian-pad"><b>Meridian site</b></span>
-              <span class="region-pin cocoa-beach"><b>Cocoa Beach</b></span>
-              <span class="region-water">Atlantic Ocean</span>
-            </div>
-            <figcaption>North up · 28 Nov 2024 · <a href="https://worldview.earthdata.nasa.gov/?v=-81.14,28.263,-80.205,28.693&amp;t=2024-11-28&amp;l=HLS_S30_Nadir_BRDF_Adjusted_Reflectance">NASA HLS / Sentinel-2 ↗</a></figcaption>
-          </figure>
-          <div class="region-context">
-            <dl>
-              <dt>Launch tower</dt><dd>The launch tower stands beside the rectangular hardstand. A paved service lane connects it to a separate circular landing area. Both pads are fictional placements on the Cape.</dd>
-              <dt>Atlantic Ocean</dt><dd>Zoom out from the pads to trace Florida’s Atlantic shoreline. Use the stage selector to follow either vehicle through separation.</dd>
-              <dt>Booster return</dt><dd>In physics flight the boostback burn reverses the booster’s eastward drift. In the illustrated mission the booster returns to the circular pad, about 190 m east-southeast of the tower.</dd>
-            </dl>
-          </div>
-        </div>
-      </section>
-      <details class="panel reference-panel" id="references">
-        <summary>
-          <span><i data-icon="book"></i>About the model and map</span><i data-icon="down"></i>
-        </summary>
-        <div class="reference-grid">
-          <div>
-            <h3>Meridian in the hangar</h3>
-            <p>The 21 m model has a split nose fairing, a small satellite, and folding landing legs.
-              Rotate the assembled vehicle or open the fairing to see how the satellite sits inside.
-              Each stage has one centered engine. Open the stage joint in the exploded view to see the upper-stage bell.</p>
-            <a href="?focus=vehicle&amp;mode=hangar&amp;detail=payload&amp;explode=1">Open the fairing in 3D ↗</a>
-            <a href="?focus=vehicle&amp;mode=hangar&amp;detail=aft&amp;explode=0">Inspect the booster engine in 3D ↗</a>
-            <a href="?focus=vehicle&amp;mode=hangar&amp;detail=gear&amp;explode=1">Inspect the deployed legs in 3D ↗</a>
-          </div>
-          <div>
-            <h3>Launch and recovery</h3>
-            <p>Stage separation occurs at 00:17. In physics flight, watch the booster turn and relight at 00:22. In the illustrated mission, boostback starts at 00:26 and the landing burn starts at 00:40.</p>
-            <a href="?flight=physics&amp;focus=world&amp;camera=booster&amp;at=22&amp;range=58&amp;rate=0.5&amp;play=1">Watch the physics boostback burn ↗</a>
-            <a href="?flight=illustrated&amp;focus=world&amp;camera=booster&amp;at=26.25&amp;range=75&amp;rate=0.5&amp;play=1">Watch the illustrated return ↗</a>
-            <a href="?flight=illustrated&amp;focus=world&amp;camera=site&amp;at=47&amp;range=400">See both pads at illustrated touchdown ↗</a>
-            <a href="https://www.nasa.gov/blogs/commercialcrew/2026/02/13/nasas-spacex-crew-12-launch-milestones/">NASA · boostback and landing milestones ↗</a>
-          </div>
-          <div>
-            <h3>Earth imagery</h3>
-            <p>
-              Near the pads, the camera shows USDA aerial photography from 2023. Along the Space Coast
-              it shows NASA Sentinel-2 imagery from 2024. NASA’s archival Blue Marble imagery covers
-              the whole WGS 84 ellipsoid. Both stages and their paths share Earth-fixed
-              coordinates. One metre in the rocket model equals one metre on Earth at every camera distance.
-              A locator identifies the vehicle when its outline becomes too small to see.
-            </p>
-            <a
-              href="https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/"
-              >NASA Earth Observatory · Blue Marble ↗</a
-            >
-          </div>
-          <div>
-            <h3>Reference frames and gravity</h3>
-            <p>
-              Physics flight integrates motion in a local vertical plane with uniform gravity and idealized engine inputs. Each stage carries its velocity through separation. Its attitude sets the direction of thrust, and surface contact ends its flight. The illustrated mission shows a planned pad recovery and orbital insertion. Both flights use the same Earth camera. The clock slows to real time at separation.
-            </p>
-            <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/">NASA Glenn · motion under gravity ↗</a>
-            <a href="https://earth-info.nga.mil/?dir=wgs84&amp;action=wgs84"
-              >NGA · WGS 84 defining parameters ↗</a
-            >
-          </div>
-        </div>
-      </details>
-    </main>
-    <footer class="footer">
-      <span><img src="assets/mark.svg" alt="" width="19" height="19" />Rocket Flight Lab</span
-      ><a href="https://anaypandit.github.io/projects/rocket-flight-lab/"
-        >Project story · Anay Pandit <i data-icon="external"></i
-      ></a>
-    </footer>
-    <noscript
-      ><p>
-        Enable JavaScript to replay the mission and move the 3D camera.
-      </p></noscript
-    >
+    <noscript><p>Enable JavaScript to replay the mission and move the 3D camera.</p></noscript>
   </body>
 </html>

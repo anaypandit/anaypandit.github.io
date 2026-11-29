@@ -4,11 +4,11 @@ Explore **Meridian**, a 21 m two-stage rocket with one engine on each stage, in 
 
 **[Watch physics flight](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=physics&focus=world&camera=booster&at=0&range=75&play=1)** · **[Jump to the physics boostback burn](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=physics&focus=world&camera=booster&at=22&range=58&rate=0.5&play=1)** · **[See both pads at illustrated touchdown](https://anaypandit.github.io/demos/rocket-flight-lab/?flight=illustrated&camera=site&at=47&range=400)** · **[Inspect the booster engine](https://anaypandit.github.io/demos/rocket-flight-lab/?focus=vehicle&detail=aft)**
 
-![Meridian at Cape Canaveral in the mission camera](preview.png)
+![Meridian flight deck showing Earth, the Cape Canaveral locator and mission controls](preview.png)
 
 ## Explore the mission
 
-- Drag to orbit. Scroll, pinch, or drag the camera-distance slider to move continuously from the vehicle to the whole Earth. The distance presets frame the vehicle, both pads, the coast, or the entire planet.
+- A fresh visit opens on Earth with Cape Canaveral marked. Play approaches the vehicle in the same view. Drag to orbit, or scroll, pinch, and use the distance slider to frame the vehicle, both pads, the coast, or the planet. Choosing a camera distance keeps that framing during playback.
 - Select the booster or upper stage to follow it through the replay. Select the launch site to hold the camera between the pads. Both modes separate at 00:17. The timeline and stage readout identify the active burn.
 - Open the vehicle inspector for a neutral studio view of the exterior, split fairing and landing gear. Use *Copy view link* to share the mission time, camera pose, or inspection setup.
 
@@ -31,7 +31,7 @@ The flight clock counts model seconds. The replay slows to real time at separati
 
 - The regional map uses NASA HLS Sentinel-2 imagery from 28 November 2024. The close view uses aerial imagery from USDA NAIP and USGS The National Map. A Blue Marble Next Generation composite covers Florida and the western Atlantic before the view reaches the global Blue Marble surface and cloud layers. Dates, coverage and original sources are listed in the [imagery credits](assets/ARTWORK.md).
 - Earth dimensions, nominal rotation rate and gravitational parameter follow NGA’s WGS 84 defining parameters. [NGA World Geodetic System 1984](https://earth-info.nga.mil/?dir=wgs84&action=wgs84)
-- The original procedural 3D vehicle uses Three.js r160 under its included MIT license. Barlow and IBM Plex Mono ship under their included SIL Open Font Licenses. [Three.js](https://threejs.org/)
+- The original procedural 3D vehicle uses Three.js r160 under its included MIT license. The interface uses Instrument Sans and IBM Plex Mono under their included SIL Open Font Licenses. [Three.js](https://threejs.org/)
 
 ## Run locally
 

@@ -1,8 +1,9 @@
-import { createGlobe, cameraLimits } from './globe.js';
+import { createGlobe, cameraLimits, openingEarthRange } from './globe.js';
 import { createVehicleCamera } from './vehicle-camera.js';
 import { missionPosition } from './world-state.js';
 import { freeFlightPosition, freeFlightChapters } from './free-flight.js';
 const $ = (id) => document.getElementById(id);
+const sections = [...document.querySelectorAll('.section-nav a')].map(link => [link, document.querySelector(link.hash)]);
 const illustratedChapters = [
   [
     0,
@@ -70,6 +71,7 @@ let playing = false,
   globe,
   vehicle,
   expanded = null;
+let globeReady;
 const clock = (n) => '00:' + String(Math.floor(n)).padStart(2, '0');
 const replayClock = (n) => (n >= 60 ? '01:00' : clock(n));
 const params = new URLSearchParams(location.search),
@@ -98,11 +100,17 @@ function canDraw(kind) {
 let worldMode = ['upper', 'site'].includes(saved.worldMode) ? saved.worldMode : 'booster';
 if (['upper', 'booster', 'site'].includes(params.get('camera'))) worldMode = params.get('camera');
 else if (['upper', 'booster'].includes(params.get('mode'))) worldMode = params.get('mode');
+const hasCameraLink = ['camera', 'at', 'play', 'focus', 'earthPose', 'range', 'mode'].some(key => params.has(key));
+const savedPose = Array.isArray(saved.earthPose) && saved.earthPose.length === 3 && saved.earthPose.every(Number.isFinite)
+  ? saved.earthPose : null;
+let openingOverview = !hasCameraLink && time === 0 && worldMode === 'booster' && (!savedPose || saved.openingOverview === true);
 function persist() {
   try {
+    const pose = globe?.orbit.state;
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ time, rate, worldMode, detail, exploded, flightMode, paths: showPaths }),
+      JSON.stringify({ time, rate, worldMode, detail, exploded, flightMode, paths: showPaths,
+        earthPose: pose ? [pose.yaw, pose.pitch, pose.distance] : savedPose, openingOverview }),
     );
   } catch {}
 }
@@ -118,12 +126,15 @@ function draw() {
   const state = (flightMode === 'physics' ? freeFlightPosition : missionPosition)(time);
   const earth = canDraw('globe') && globe?.render(time, showPaths, worldMode, flightMode);
   if (earth) {
+    $('worldCameraTag').parentElement.hidden = earth.distance > 4e6;
     const tag = $('geoLabel');
     tag.hidden = !earth.anchor || earth.distance < 1800;
     if (!tag.hidden) {
-      tag.textContent = worldMode === 'site' ? 'Meridian site' : time < 17 ? 'Meridian' : worldMode === 'booster' ? 'Booster' : 'Upper stage';
+      tag.textContent = time < 3 && earth.distance > 1000000 ? 'Cape Canaveral'
+        : worldMode === 'site' ? 'Meridian site' : time < 17 ? 'Meridian' : worldMode === 'booster' ? 'Booster' : 'Upper stage';
       tag.style.setProperty('--anchor-x', earth.anchor.x * 100 + '%');
       tag.style.setProperty('--anchor-y', earth.anchor.y * 100 + '%');
+      tag.dataset.side = earth.anchor.x > .68 ? 'left' : 'right';
     }
     for (const [key, label] of siteLabels) {
       const anchor = earth.siteAnchors?.[key];
@@ -144,10 +155,14 @@ function draw() {
       ? (distance / 1000).toLocaleString('en-US', { maximumFractionDigits: distance < 10000 ? 1 : 0 }) + ' km'
       : Math.round(distance) + ' m';
     $('distanceRange').value = 1000 * Math.log(distance / cameraLimits.min) / Math.log(cameraLimits.max / cameraLimits.min);
+    $('distanceRange').style.setProperty('--range-progress', $('distanceRange').value / 10 + '%');
     $('distanceRange').setAttribute('aria-valuetext', formatted);
     $('distanceValue').textContent = formatted;
-    for (const button of distanceButtons)
-      button.setAttribute('aria-pressed', String(Math.abs(Math.log(distance / Number(button.dataset.range))) < 0.01));
+    for (const button of distanceButtons) {
+      const preset = Number(button.dataset.range);
+      const selected = Math.abs(Math.log(distance / preset)) < 0.01 || (preset === 24000000 && openingOverview);
+      button.setAttribute('aria-pressed', String(selected));
+    }
   }
   $('worldCameraTag').textContent = worldMode === 'site' ? 'CAPE CANAVERAL / SITE' : time < 17 ? 'MERIDIAN / STACK' : worldMode === 'booster' ? 'MERIDIAN / BOOSTER' : 'MERIDIAN / UPPER STAGE';
   if (expanded === $('vehiclePanel') && canDraw('vehicle')) vehicle?.render(time, 'hangar', exploded, detail);
@@ -168,6 +183,7 @@ function draw() {
       if (i === chapter) b.setAttribute('aria-current', 'step');
       else b.removeAttribute('aria-current');
     });
+    revealChapter();
     $('chapterTitle').textContent = chapters[chapter][2];
     $('chapterNote').textContent = chapters[chapter][3];
   }
@@ -183,9 +199,9 @@ function draw() {
   document.querySelector('.hangar-tools').hidden = hideDetails;
   $('explode').hidden = hideDetails;
   $('explode').setAttribute('aria-pressed', String(exploded));
-  document.querySelector('.map-legend').hidden = !showPaths || !earth || earth.distance < 1000;
+  document.querySelector('.map-legend').hidden = !showPaths || !earth || earth.distance < 1000 || (time < 3 && earth.distance > 4e6);
   $('paths').setAttribute('aria-pressed', String(showPaths));
-  if (!globe || lost.has('globe'))
+  if (!$('flight').hidden && (!globe || lost.has('globe')))
     $('globeCanvas').style.backgroundImage = 'url("assets/posters/' + (flightMode === 'physics' ? 'physics-' : '') + 'phase-' + chapter + '.webp")';
 }
 function updatePlay() {
@@ -194,6 +210,11 @@ function updatePlay() {
   $('playMission').innerHTML = glyph + '<span>' + name + '</span>';
   $('miniPlay').innerHTML = glyph;
   $('miniPlay').setAttribute('aria-label', name);
+  $('quickPlay').innerHTML = glyph;
+  $('quickPlay').setAttribute('aria-label', name);
+  $('quickPlay').title = name;
+  $('playStatus').textContent = playing ? 'Playing' : time >= 60 ? 'Complete' : time === 0 ? 'Ready' : 'Paused';
+  $('playStatus').classList.toggle('running', playing);
 }
 function pause() {
   playing = false;
@@ -203,6 +224,7 @@ function pause() {
 }
 function seek(t) {
   pause();
+  if (t > 0 && openingOverview) changeDistance(55, 1100);
   time = Math.min(60, Math.max(0, t));
   draw();
   updatePlay();
@@ -215,6 +237,7 @@ function toggle() {
   }
   if (time >= 60) time = 0;
   if (expanded === $('vehiclePanel')) expand(expanded);
+  if (openingOverview) changeDistance(55, 1800);
   playing = true;
   last = performance.now();
   updatePlay();
@@ -227,6 +250,14 @@ function toggle() {
     else frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);
+}
+function revealChapter() {
+  const rail = $('chapters');
+  const button = rail.children[chapter];
+  if (!button || rail.scrollWidth <= rail.clientWidth) return;
+  const bounds = rail.getBoundingClientRect(), item = button.getBoundingClientRect();
+  if (item.left < bounds.left) rail.scrollLeft += item.left - bounds.left;
+  else if (item.right > bounds.right) rail.scrollLeft += item.right - bounds.right;
 }
 function buildChapters() {
   chapters = flightMode === 'physics' ? freeFlightChapters : illustratedChapters;
@@ -269,12 +300,13 @@ $('detailFocus').onchange = (e) => {
 };
 $('worldMode').value = worldMode;
 $('worldMode').onchange = (e) => {
+  if (openingOverview) changeDistance(e.target.value === 'site' ? 400 : 55);
   worldMode = e.target.value;
   requestDraw();
   persist();
 };
 $('missionRate').value = rate;
-$('playMission').onclick = $('miniPlay').onclick = toggle;
+$('playMission').onclick = $('miniPlay').onclick = $('quickPlay').onclick = toggle;
 $('missionTime').oninput = (e) => seek(+e.target.value);
 $('missionRate').onchange = (e) => {
   rate = +e.target.value;
@@ -285,24 +317,31 @@ $('paths').onclick = () => {
   requestDraw();
   persist();
 };
-$('inspect').onclick = () => expand($('vehiclePanel'));
+let inspectorOpener = $('inspect');
+for (const button of [$('inspect'), $('profileInspect')]) {
+  button.onclick = () => {
+    inspectorOpener = button;
+    expand($('vehiclePanel'));
+  };
+}
 const siteLabels = [['launch', $('launchLabel')], ['landing', $('landingLabel')]];
 const distanceButtons = [...document.querySelectorAll('[data-range]')];
 const distanceSlider = $('distanceRange');
 let distanceFrame = 0;
 function stopDistanceMove() {
+  openingOverview = false;
   cancelAnimationFrame(distanceFrame);
 }
-function changeDistance(target) {
-  if (!globe) return;
+function changeDistance(target, duration = 750) {
   stopDistanceMove();
+  if (!globe) return;
   const start = performance.now(), from = Math.log(globe.orbit.state.distance), to = Math.log(target);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     globe.orbit.setDistance(target);
     return;
   }
   function step(now) {
-    const t = Math.min(1, (now - start) / 750), ease = t * t * (3 - 2 * t);
+    const t = Math.min(1, (now - start) / duration), ease = t * t * (3 - 2 * t);
     globe.orbit.setDistance(Math.exp(from + (to - from) * ease));
     if (t < 1) distanceFrame = requestAnimationFrame(step);
   }
@@ -339,12 +378,15 @@ for (const b of document.querySelectorAll('[data-action]'))
 const transport = document.querySelector('.timeline-panel');
 const transportAnchor = document.createComment('mission transport');
 transport.before(transportAnchor);
+const shareAnchor = document.createComment('share view');
+$('shareView').before(shareAnchor);
 function expand(panel) {
   if (expanded) {
     const target = expanded;
     expanded = null;
     target.classList.remove('expanded');
     transportAnchor.after(transport);
+    shareAnchor.after($('shareView'));
     target.inert = false;
     target.removeAttribute('role');
     target.removeAttribute('aria-modal');
@@ -359,7 +401,7 @@ function expand(panel) {
     );
     if (target === $('vehiclePanel')) {
       target.hidden = true;
-      $('inspect').focus();
+      inspectorOpener.focus({ preventScroll: true });
     } else b.focus();
   } else {
     if (panel === $('vehiclePanel')) {
@@ -372,7 +414,8 @@ function expand(panel) {
     }
     expanded = panel;
     panel.classList.add('expanded');
-    panel.append(transport);
+    if (panel === $('earthPanel')) panel.append(transport);
+    else $('studioShare').append($('shareView'));
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
     let child = panel;
@@ -390,6 +433,7 @@ function expand(panel) {
     b.focus();
   }
   updateCameraStatus();
+  revealChapter();
 }
 document
   .querySelectorAll('[data-expand]')
@@ -430,16 +474,31 @@ $('shareView').onclick = async () => {
     $('shareView').textContent = 'Copied';
     clearTimeout(shareTimer);
     shareTimer = setTimeout(() => {
-      $('shareView').innerHTML = icon('external') + 'Copy view link';
+      $('shareView').innerHTML = icon('link') + 'Copy view link';
     }, 1700);
   } catch {
     window.prompt('Copy this view link', url.href);
   }
 };
-updatePlay();
-draw();
-if (params.get('focus') === 'world') expand($('earthPanel'));
-if (params.get('focus') === 'vehicle' || (params.get('mode') === 'hangar' && !expanded)) expand($('vehiclePanel'));
+function selectSection() {
+  const target = $(location.hash.slice(1));
+  const defaultSection = !target && (params.get('focus') === 'vehicle' || params.get('mode') === 'hangar') ? 'vehicle' : 'flight';
+  const sectionId = target?.closest('#flight, #vehicle, #site')?.id || defaultSection;
+  for (const [link, section] of sections) {
+    section.hidden = section.id !== sectionId;
+    if (section.hidden) link.removeAttribute('aria-current');
+    else link.setAttribute('aria-current', 'location');
+  }
+  if (sectionId === 'flight') globeReady ??= initializeCamera('globe', createGlobe);
+  else if (playing) pause();
+  if (target === $('references')) $('references').open = true;
+  if (!target || sections.some(([, section]) => target === section)) window.scrollTo(0, 0);
+  requestDraw();
+}
+window.addEventListener('hashchange', () => {
+  if (expanded) expand(expanded);
+  selectSection();
+});
 
 const visibility = new IntersectionObserver((entries) => {
   for (const entry of entries)
@@ -463,6 +522,7 @@ function updateCameraStatus() {
   for (const button of distanceButtons) button.disabled = !globeActive;
   if (globeActive) $('globeCanvas').style.backgroundImage = '';
   if (!globeActive) {
+    $('worldCameraTag').parentElement.hidden = false;
     $('geoLabel').hidden = true;
     for (const [, label] of siteLabels) label.hidden = true;
     $('worldCoords').textContent = '';
@@ -503,6 +563,8 @@ async function initializeCamera(kind, create) {
       const meters = Number(params.get('range'));
       if (Number.isFinite(meters) && meters > 0) view.orbit.setDistance(meters);
       else if (params.get('camera') === 'globe') view.orbit.setDistance(24000000);
+      else if (openingOverview) view.orbit.setDistance(openingEarthRange);
+      else if (!hasCameraLink && savedPose) view.orbit.restore(savedPose);
     }
   } catch (error) {
     console.warn('3D camera unavailable', kind, error.message);
@@ -511,6 +573,10 @@ async function initializeCamera(kind, create) {
     updateCameraStatus();
   }
 }
-await initializeCamera('globe', createGlobe);
+updatePlay();
+selectSection();
+if (!$('flight').hidden && params.get('focus') === 'world') expand($('earthPanel'));
+if (!$('vehicle').hidden && (params.get('focus') === 'vehicle' || params.get('mode') === 'hangar')) expand($('vehiclePanel'));
+await globeReady;
 draw();
-if (params.get('play') === '1' && !document.hidden && expanded !== $('vehiclePanel') && time < 60) toggle();
+if (params.get('play') === '1' && !document.hidden && !$('flight').hidden && expanded !== $('vehiclePanel') && time < 60) toggle();

@@ -10,3 +10,5 @@ The mission camera uses georeferenced imagery at four scales. The tower, pads an
 | Whole Earth | NASA’s 2002 Blue Marble collection. The surface combines observations from 2001 with ocean color, and the cloud layer is archival. Imagery by Reto Stöckli, with ocean color and compositing contributions by Robert Simmon. [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) |
 
 The chapter stills and project preview are rendered from the mission camera.
+
+The vehicle study and side profile are studio renders of the same procedural Meridian model used by the flight deck and 3D inspector.

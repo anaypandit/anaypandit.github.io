@@ -43,6 +43,11 @@ async function run() {
     const flight = page.locator('#flightMode');
     assert.equal(await flight.inputValue(), 'physics');
     const canvas = await page.locator('#globeCanvas').elementHandle();
+    const overviewRange = await page.locator('#distanceValue').innerText();
+    assert.match(overviewRange, /km$/);
+    assert.ok(parseFloat(overviewRange.replaceAll(',', '')) > 5000, 'fresh view frames Earth');
+    await page.locator('[data-range="55"]').click();
+    await page.waitForFunction(() => document.getElementById('distanceValue').textContent === '55 m');
     const propulsion = await page.evaluate(async () => {
       const { buildVehicle } = await import('./mission/vehicle.js');
       const { Vector3 } = await import('./vendor/three.module.min.js');
@@ -70,7 +75,14 @@ async function run() {
       assert.ok(Math.hypot(bells[0][0], bells[0][2]) < 1e-6, 'nozzle must be centered');
     }
     assert.deepEqual(propulsion.firing, [[false, false], [true, false], [false, true], [true, true]]);
+    assert.equal(await page.locator('#vehicle').isHidden(), true);
+    assert.equal(await page.locator('#site').isHidden(), true);
+    await page.locator('.section-nav [href="#vehicle"]').click();
+    await page.locator('.record-grid').waitFor({ state: 'visible' });
     assert.match(await page.locator('.record-grid').innerText(), /1\s*\+\s*1/);
+    await page.locator('.section-nav [href="#flight"]').click();
+    await page.locator('#globeCanvas').scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     console.log('PASS one centered nozzle mesh and independently firing plume per stage');
     const nearNozzle = await page.evaluate(async () => {
       const { Scene, Vector3 } = await import('./vendor/three.module.min.js');
@@ -217,9 +229,10 @@ async function run() {
       console.log('PASS', mode, '300 timeline seeks, 300 target selections, 300 distance changes and explicit sharing');
     }
     assert.notEqual(signatures[0], signatures[1], 'free-flight and illustrated end positions must differ');
+    await page.locator('#references summary').click();
     const watchFlight = await page.locator('#watchFlight').getAttribute('href');
     assert.equal(new URL(watchFlight, base).searchParams.get('flight'), 'physics');
-    await page.goto(new URL(watchFlight, base).href);
+    await page.locator('#watchFlight').click();
     await ready();
     assert.equal(await flight.inputValue(), 'physics');
     assert.equal(await page.locator('#worldMode').inputValue(), 'booster');
@@ -267,6 +280,8 @@ async function run() {
     assert.equal(await page.locator('#vehicleState').innerText(), 'Assembled vehicle');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#vehiclePanel').isHidden(), true);
+    assert.equal(await page.locator('#vehicle').isVisible(), true);
+    await page.locator('.section-nav [href="#flight"]').click();
     await page.locator('#chapters button').first().click();
     await page.locator('[data-expand="earthPanel"]').click();
     await page.locator('#missionRate').selectOption('4');

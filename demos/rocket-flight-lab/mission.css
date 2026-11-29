@@ -1,949 +1,435 @@
-.mission-views {
-  display: grid;
-  grid-template-columns: minmax(0, 1.44fr) minmax(0, 1fr);
-  gap: 18px;
+/* Earth camera and the vehicle inspection studio share the same viewfinder. */
+#views {
+  min-width: 0;
 }
+
+.view-panel {
+  --lens: #080e14;
+  --lens-edge: #344148;
+  --lens-text: #f0f2ef;
+  --lens-muted: #bdc9cb;
+  --lens-amber: #ffad71;
+  color: var(--lens-text);
+  background: var(--lens);
+  border: 1px solid #202b2d;
+  border-radius: 13px;
+  overflow: clip;
+  container: camera / inline-size;
+}
+
+.view-panel[hidden], .view-panel [hidden] {
+  display: none;
+}
+
+.view-panel > .panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 17px;
+  border: 0;
+  border-bottom: 1px solid #2a3539;
+  background: #121c20;
+}
+
+.view-panel .panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: var(--lens-text);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+
+.view-panel .panel-head h2 .icon {
+  width: 19px;
+  height: 19px;
+  color: #b8c5c6;
+}
+
+.view-panel .panel-head .micro {
+  color: var(--lens-muted);
+}
+
+.world-options, .hangar-tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.world-options .mode-select, .hangar-tools label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.world-options select, .hangar-tools select, .view-panel .path-toggle, .view-panel .scene-button {
+  min-height: 34px;
+  margin: 0;
+  padding: 5px 11px;
+  border: 1px solid #3e4a4f;
+  border-radius: 6px;
+  color: var(--lens-text);
+  background: #1b272c;
+  font: inherit;
+  font-size: .83rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.world-options .mode-select select, .hangar-tools select {
+  appearance: none;
+  padding-right: 27px;
+}
+
+.world-options .mode-select .icon, .hangar-tools label::after {
+  pointer-events: none;
+  position: absolute;
+  right: 9px;
+}
+
+.world-options .mode-select .icon { width: 13px; height: 13px; }
+
+.hangar-tools label::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid var(--lens-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.view-panel .path-toggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.view-panel .path-toggle .icon { width: 15px; height: 15px; }
+.view-panel .path-toggle[aria-pressed=true] { color: #ffbb87; background: #322a25; border-color: #6b4d39; }
+.view-panel .scene-button[aria-pressed=true] { color: var(--lens-amber); border-color: #af7856; }
+.view-panel :is(.world-options, .hangar-tools, .view-tools) :is(button, select):hover { border-color: #7e8b8e; }
+.view-panel :is(.world-options, .hangar-tools, .view-tools) :is(button, select):focus-visible { outline: 2px solid #ffba87; outline-offset: 1px; }
+.view-panel :disabled { opacity: .45; cursor: default; }
+
 .mission-view {
   position: relative;
-  height: clamp(300px, 26vw, 440px);
   isolation: isolate;
   overflow: hidden;
-  background: #131c25;
+  background: var(--lens);
+  height: clamp(360px, 30vw, 510px);
 }
+
 .mission-view canvas {
   display: block;
   width: 100%;
   height: 100%;
+  background: var(--lens) center / cover no-repeat;
   cursor: grab;
   touch-action: none;
 }
-.mission-view canvas:active {
-  cursor: grabbing;
-}
-.mission-view .camera-corners {
-  pointer-events: none;
-}
+
+.mission-view canvas:active { cursor: grabbing; }
+.mission-view canvas:focus-visible { outline: 2px solid #ffb682; outline-offset: -3px; }
 .mission-view::after {
   content: '';
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, #0005, transparent 22%, transparent 70%, #03091085);
   z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #050c1247, transparent 26%, transparent 75%, #050c1260);
 }
-.mission-view > .cam-label,
-.mission-view > .view-tools,
-.mission-view > .scene-caption,
-.mission-view > .map-legend,
-.mission-view > .nasa-credit,
-.mission-view > .scene-button {
+
+.camera-corners { display: none; }
+
+.mission-view .cam-label, .mission-view .view-tools, .mission-view .nasa-credit,
+.mission-view .map-legend, .mission-view .scene-caption, .mission-view .hangar-tools {
+  position: absolute;
   z-index: 1;
 }
-.mission-view > .cam-label {
-  font-size: 10px;
-}
-.view-tools {
-  padding: 2px;
-  border: 1px solid #b5c4cf40;
-  border-radius: 7px;
-  background: #111820df;
-  box-shadow: 0 2px 7px #0003;
-  position: absolute;
-  right: 18px;
-  top: 17px;
-  display: flex;
-  gap: 2px;
-}
-.view-tools button,
-.scene-button {
-  display: grid;
-  place-items: center;
-  border: 1px solid #a6bbca45;
-  background: #10171dc9;
-  color: #ecf4f6;
-  border-radius: 4px;
-}
-.view-tools button {
-  width: 28px;
-  height: 28px;
-  background: transparent;
-  border: 0;
-}
-.view-tools button:last-child {
-  margin-left: 2px;
-  box-shadow: -3px 0 0 -2px #a6bbca52;
-}
-.view-tools button:focus-visible {
-  outline-offset: -3px;
-}
-.view-tools button:hover,
-.scene-button:hover {
-  background: #39434d;
-}
-.view-tools .icon {
-  height: 13px;
-  width: 13px;
-}
-.view-panel {
-  container: camera / inline-size;
-}
-.view-panel.expanded {
-  position: fixed;
-  inset: 8px;
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 0 0 100vmax #080a0de6;
-}
-.view-panel.expanded .mission-view {
-  height: auto;
-  flex: 1;
-}
-body:has(.view-panel.expanded) {
-  overflow: hidden;
-}
-.mode-select,
-.path-toggle,
-.timeline-top h2,
-.reference-panel summary,
-.reference-panel summary span {
-  display: flex;
+
+.mission-view .cam-label {
+  top: 16px;
+  left: 16px;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #9aaebb38;
+  border-radius: 3px;
+  background: #0c1419de;
+  color: #e1e8e8;
+  font: .66rem/1.25 var(--mono, monospace);
+  letter-spacing: .055em;
 }
-.mode-select {
-  position: relative;
+
+.cam-label .cam-dot {
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #ffc092;
+  border-radius: 50%;
+  background: #f18a50;
 }
-.mode-select select,
-.path-toggle,
-.scene-button {
-  font:
-    600 13px Barlow,
-    system-ui,
-    sans-serif;
-}
-.mode-select select,
-.path-toggle {
-  color: var(--ink);
-  background: #242b31;
-  border: 1px solid #384149;
-  border-radius: 5px;
-  padding: 5px 10px;
-}
-.mode-select select {
-  appearance: none;
-  padding-right: 27px;
-}
-.mode-select .icon {
-  position: absolute;
-  right: 8px;
-  pointer-events: none;
-  width: 13px;
-}
-.path-toggle .icon {
-  width: 14px;
-  height: 14px;
-}
-.path-toggle[aria-pressed='false'] {
-  color: var(--muted);
-  background: #101519;
-}
-.scene-button {
-  position: absolute;
-  bottom: 20px;
-  right: 20px;
-  padding: 7px 11px;
-}
-.scene-button[aria-pressed='true'] {
-  border-color: var(--orange);
-  color: #ffad88;
-}
-.map-legend {
-  display: flex;
-  gap: 13px;
-  position: absolute;
-  left: 21px;
-  bottom: 18px;
-  color: #dce4e8;
-  font: 10px var(--mono);
-}
-.map-legend span {
+
+.mission-view .view-tools {
+  top: 13px;
+  right: 13px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid #8ba1af54;
+  border-radius: 7px;
+  background: #111b20eb;
+  box-shadow: 0 2px 7px #0002;
 }
-.map-legend b {
+
+.view-tools button {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #e5ebec;
+  cursor: pointer;
+}
+
+.view-tools .icon { width: 15px; height: 15px; }
+.view-tools button:hover { background: #324047; }
+
+.mission-view .nasa-credit, .mission-view .map-legend {
+  bottom: 13px;
+  margin: 0;
+  color: #d4dfe1;
+  background: #0b141bd9;
+  padding: 5px 7px;
+  border-radius: 3px;
+  font: .64rem/1.2 var(--mono, monospace);
+}
+
+.mission-view .nasa-credit { right: 14px; text-decoration: none; }
+.mission-view .nasa-credit:hover { text-decoration: underline; }
+.mission-view .map-legend { left: 14px; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+.map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.map-legend b { display: block; width: 11px; height: 2px; background: #ff9966; }
+.map-legend span + span b { background: #87e6bf; }
+
+.geo-label, .site-label {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: #10191ee8;
+  color: #fff0d9;
+  font: .67rem/1.2 var(--mono, monospace);
+  padding: 4px 6px;
+}
+
+.geo-label {
+  left: var(--anchor-x, 50%);
+  top: var(--anchor-y, 50%);
+  transform: translate(13px, -50%);
+  border: 1px solid #a77d5c;
+}
+
+.geo-label::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 3px);
+  left: -17px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--orange);
-}
-.map-legend span + span b {
-  background: var(--mint);
-}
-.nasa-credit {
-  position: absolute;
-  right: 19px;
-  bottom: 17px;
-  color: #c5d0d8;
-  font-size: 11px;
-}
-.renderer-status {
-  color: var(--muted);
-  margin: 8px 0;
-  font-size: 13px;
-}
-.timeline-panel,
-.mission-details,
-.reference-panel {
-  margin-top: 18px;
-}
-.timeline-panel {
-  padding: 17px 20px 13px;
-}
-.timeline-top,
-.mission-transport {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.timeline-top h2 {
-  font-size: 18px;
-  font-weight: 600;
-}
-.timeline-top h2 .icon,
-.reference-panel summary span .icon {
-  color: var(--orange);
-}
-.mission-transport {
-  margin: 12px 0 13px;
-}
-.mission-clock,
-.end-clock {
-  font: 12px var(--mono);
-}
-.end-clock {
-  color: var(--muted);
-}
-.mission-transport .square {
-  flex: none;
-}
-.mission-transport input {
-  width: 100%;
-  min-width: 25px;
-  accent-color: var(--orange);
-  cursor: pointer;
-}
-.chapters {
-  display: grid;
-  grid-template-columns: repeat(var(--chapter-count, 8), minmax(0, 1fr));
-  border-top: 1px solid var(--edge);
-}
-.chapters button {
-  border-radius: 0;
-  position: relative;
-  text-align: left;
-  padding: 11px 7px 3px 0;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-.chapters button:hover,
-.chapters [aria-current] {
-  color: var(--ink);
-}
-.chapters [aria-current]::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 0;
-  right: 15%;
-  height: 2px;
-  background: var(--orange);
-}
-.chapters small {
-  display: block;
-  font: 9px var(--mono);
-  color: var(--faint);
-  margin-bottom: 4px;
-}
-.chapters [aria-current] small {
-  color: var(--orange);
-}
-.mission-details {
-  display: grid;
-  grid-template-columns: 1.44fr 1fr;
-  gap: 18px;
-}
-.mission-copy {
-  padding: 17px 20px 10px;
-}
-.mission-copy h3 {
-  font-weight: 600;
-  font-size: 21px;
-  letter-spacing: -0.35px;
-}
-.mission-copy p {
-  color: var(--muted);
-  font-size: 14px;
-  margin-top: 6px;
-}
-.stage-state,
-.record-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.stage-state {
-  padding: 4px 20px 16px;
-  gap: 10px;
-}
-.stage-state dt,
-.record-grid dt {
-  font: 9px var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.9px;
-  color: var(--muted);
-}
-.stage-state dd {
-  font-weight: 600;
-  font-size: 14px;
-  margin-top: 3px;
-}
-.record-grid {
-  padding: 14px 20px;
-  gap: 14px;
-}
-.record-grid dd {
-  font: 20px var(--mono);
-  margin-top: 3px;
-}
-.record-grid small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.reference-panel {
-  margin-bottom: 24px;
-}
-.reference-panel summary {
-  padding: 16px 20px;
-  justify-content: space-between;
-  font-weight: 600;
-  list-style: none;
-}
-.reference-panel summary::-webkit-details-marker {
-  display: none;
-}
-.reference-panel summary > .icon {
-  width: 14px;
-}
-.reference-panel[open] summary > .icon {
-  transform: rotate(180deg);
-}
-.reference-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 25px;
-  padding: 5px 20px 20px;
-  font-size: 14px;
-}
-.reference-grid h3 {
-  font-size: 16px;
-  font-weight: 600;
-}
-.reference-grid p {
-  color: var(--muted);
-  margin: 7px 0;
-}
-.reference-grid a {
-  display: block;
-  color: var(--orange);
-  font-size: 13px;
-  margin-top: 5px;
-}
-@media (max-width: 900px) {
-  .mission-views,
-  .mission-details {
-    gap: 12px;
-    grid-template-columns: 1.2fr 1fr;
-  }
-  .view-tools {
-    top: 13px;
-    right: 12px;
-  }
-
-  .mission-view > .cam-label {
-    left: 16px;
-    top: 18px;
-    font-size: 8px;
-  }
-  .map-legend {
-    left: 15px;
-    gap: 7px;
-  }
-  .nasa-credit {
-    right: 13px;
-    font-size: 10px;
-  }
-}
-@media (max-width: 720px) {
-  .mission-views,
-  .mission-details,
-  .reference-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .mission-view {
-    height: clamp(260px, 65vw, 355px);
-  }
-  .chapters {
-    grid-template-columns: repeat(auto-fit, minmax(min(78px, 100%), 1fr));
-    gap: 6px 0;
-  }
-  .chapters button {
-    min-width: 0;
-    padding: 9px 5px 5px;
-    border-radius: 3px;
-  }
-  .chapters button[aria-current] {
-    background: #ff855b0d;
-  }
-  .timeline-panel {
-    padding: 14px;
-  }
-  .reference-grid {
-    gap: 18px;
-  }
-  .mission .intro {
-    padding-top: 20px;
-  }
-  .mission .intro h1 {
-    font-size: clamp(35px, 8.9vw, 49px);
-  }
-
-  .record-grid {
-    gap: 16px;
-  }
-}
-.mission-view canvas {
-  background-position: center;
-  background-size: cover;
-}
-.earth-poster {
-  background-image: url(assets/posters/earth.webp);
-}
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.world-options {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.world-readout {
-  padding: 8px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-  color: var(--muted);
-  font: 10px/1.45 var(--mono);
-  border-top: 1px solid var(--edge);
-}
-#views > .view-panel {
-  display: flex;
-  flex-direction: column;
-}
-#views .mission-view {
-  flex: auto;
-  min-height: clamp(300px, 26vw, 440px);
-}
-#views .view-panel.expanded .mission-view {
-  flex: 1;
-}
-.track-panel {
-  margin-top: 18px;
-}
-@media (max-width: 940px) {
-  .world-options .path-toggle {
-    font-size: 0;
-    gap: 0;
-    padding: 7px;
-  }
-  .world-options .path-toggle .icon {
-    width: 13px;
-  }
-}
-@media (max-width: 720px) {
-  .reference-grid {
-    grid-template-columns: 1fr;
-  }
-  #views .mission-view {
-    min-height: 260px;
-  }
-  .mission-views,
-  .mission-details {
-    grid-template-columns: 1fr;
-  }
-}
-.geo-label {
-  position: absolute;
-  pointer-events: none;
-  z-index: 1;
-  left: clamp(5px, calc(var(--anchor-x, 50%) + 6px), calc(100% - 49px));
-  top: clamp(10px, var(--anchor-y, 50%), calc(100% - 12px));
-  transform: translateY(-55%);
-  color: #ffcbab;
-  background: #14191ddd;
-  border: 1px solid #88654d;
-  border-radius: 3px;
-  padding: 2px 4px;
-  font: 8px var(--mono);
-  letter-spacing: 0.5px;
-}
-.timeline-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 15px;
-}
-.timeline-links .icon-text {
-  font-size: 12px;
-}
-.timeline-links .icon {
-  width: 13px;
-  height: 13px;
-}
-#engineReadout {
-  color: var(--ink);
-}
-#engineReadout.firing {
-  color: var(--orange);
-}
-@media (max-width: 650px) {
-  .timeline-top {
-    flex-wrap: wrap;
-  }
-  .timeline-links {
-    gap: 8px 12px;
-  }
-}
-@media (max-width: 480px) {
-  .timeline-links .micro {
-    display: none;
-  }
-  .mission-view > .cam-label {
-    left: 14px;
-  }
-  .world-readout {
-    font-size: 9px;
-  }
-  .world-options {
-    gap: 4px;
-  }
-}
-#views .view-panel.expanded .mission-view {
-  min-height: 100px;
-}
-.view-panel.expanded .timeline-panel {
-  flex: none;
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--edge);
-  border-radius: 0;
-}
-
-.hangar-tools {
-  position: absolute;
-  right: 18px;
-  bottom: 16px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.hangar-tools .scene-button {
-  position: static;
-  white-space: nowrap;
-}
-.hangar-tools :is(select, button) {
-  min-height: 32px;
-  padding-block: 5px;
-}
-.hangar-tools select {
-  max-width: 150px;
-  color: #eef2f3;
-  background-color: #111820df;
-  border: 1px solid #9baeba61;
-  border-radius: 4px;
-  font:
-    600 13px Barlow,
-    system-ui,
-    sans-serif;
-}
-.vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption {
-  max-width: calc(100% - 305px);
-}
-.mission-clock,
-.end-clock,
-.clock,
-.world-readout,
-.event-time {
-  font-variant-numeric: tabular-nums;
-}
-.chapters button {
-  transition:
-    color 0.12s,
-    background-color 0.12s;
-}
-.chapters button:hover {
-  background: #ffffff05;
-}
-@container camera (max-width: 480px) {
-  /* Put inspection controls below the lens on narrow camera frames. */
-  .vehicle-window:has(.hangar-tools:not([hidden])) {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto auto;
-    background: #171d22;
-  }
-  .vehicle-window:has(.hangar-tools:not([hidden])) canvas {
-    grid-row: 1;
-    min-height: 0;
-  }
-  .vehicle-window:has(.hangar-tools:not([hidden])) :is(.camera-corners, .scene-overlay) {
-    display: none;
-  }
-  .vehicle-window:has(.hangar-tools:not([hidden]))::after {
-    background: linear-gradient(180deg, #0004, transparent 24%);
-  }
-  .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption {
-    position: static;
-    grid-row: 2;
-    max-width: none;
-    padding: 6px 12px 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border-top: 1px solid var(--edge);
-  }
-  .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption strong {
-    font-size: 16px;
-    letter-spacing: 0;
-  }
-  .hangar-tools {
-    grid-row: 3;
-    position: static;
-    justify-content: flex-end;
-    padding: 5px 12px 9px;
-  }
-}
-@container camera (max-width: 345px) {
-  .panel-head {
-    flex-wrap: wrap;
-    gap: 5px 10px;
-    padding-block: 8px;
-  }
-  .view-tools {
-    flex-direction: column;
-    top: 12px;
-    right: 12px;
-  }
-  .view-tools button:last-child {
-    margin: 2px 0 0;
-    box-shadow: 0 -3px 0 -2px #a6bbca52;
-  }
-  .scene-caption strong {
-    font-size: 22px;
-  }
-}
-@media (pointer: coarse) {
-  .view-tools button {
-    min-height: 34px;
-    min-width: 34px;
-  }
-  .hangar-tools :is(select, button),
-  .mode-select select,
-  .path-toggle {
-    min-height: 34px;
-  }
-}
-@media (max-height: 430px) and (orientation: landscape) {
-  .view-panel.expanded {
-    inset: 4px;
-    overflow: auto;
-  }
-  .view-panel.expanded .panel-head {
-    flex: none;
-    padding: 3px 12px;
-    min-height: 36px;
-  }
-  #views .view-panel.expanded .mission-view {
-    min-height: 108px;
-  }
-  .view-panel.expanded .world-readout {
-    padding: 3px 12px;
-    font-size: 9px;
-  }
-  .view-panel.expanded .timeline-panel {
-    display: grid;
-    grid-template: 'transport links' auto 'chapters chapters' auto / 1fr auto;
-    align-items: center;
-    gap: 4px 12px;
-    padding: 4px 12px;
-  }
-  .view-panel.expanded .mission-transport {
-    grid-area: transport;
-    margin: 0;
-    gap: 8px;
-  }
-  .view-panel.expanded .timeline-top {
-    grid-area: links;
-  }
-  .view-panel.expanded .timeline-top :is(h2, .micro) {
-    display: none;
-  }
-  .view-panel.expanded .chapters {
-    grid-area: chapters;
-    grid-template-columns: repeat(var(--chapter-count, 8), minmax(0, 1fr));
-    gap: 0;
-  }
-  .view-panel.expanded .chapters button {
-    min-width: 0;
-    padding: 3px;
-    font-size: 11px;
-  }
-  .view-panel.expanded .chapters small {
-    margin: 0;
-  }
-  .view-panel.expanded .view-tools,
-  .view-panel.expanded .cam-label {
-    top: 8px;
-  }
-  .view-panel.expanded .scene-caption,
-  .view-panel.expanded .hangar-tools {
-    bottom: 8px;
-  }
-}
-@media (max-width: 375px) {
-  .view-panel.expanded .globe-window .view-tools {
-    flex-direction: row;
-    top: 8px;
-    right: 8px;
-  }
-  .view-panel.expanded .globe-window .view-tools button:last-child {
-    margin: 0;
-    box-shadow: none;
-  }
-  .view-panel.expanded .timeline-top h2, .view-panel.expanded #watchFlight {
-    display: none;
-  }
-  .view-panel.expanded .timeline-links {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .view-panel.expanded .chapters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .view-panel.expanded .chapters button {
-    padding: 4px 2px;
-    font-size: 12px;
-    overflow-wrap: anywhere;
-  }
-  .timeline-panel {
-    padding-inline: 11px;
-  }
-  .timeline-top {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .timeline-top h2 {
-    font-size: 16px;
-  }
-  .timeline-links .icon-text {
-    white-space: nowrap;
-  }
-  .mission-transport {
-    gap: 7px;
-  }
-  .mission-transport input {
-    min-width: 18px;
-  }
-}
-
-/* An active segment and elapsed chapter markers make the current point in the replay visible at a glance. */
-.chapters button::after {
-  position: absolute;
-  top: -3px;
-  left: 0;
-  width: 5px;
-  height: 5px;
-  content: '';
-  background: #4a5259;
-  border-radius: 50%;
-}
-.chapters button:has(~ button[aria-current])::after {
-  background: #ad806d;
-}
-.chapters button[aria-current]::after {
-  background: var(--orange);
-  box-shadow: 0 0 0 2px #ff855b22;
-}
-.hangar-tools select {
-  padding-inline: 7px;
-}
-@media (min-width: 1050px) {
-  .stage-state dt,
-  .record-grid dt,
-  .chapters small {
-    font-size: 10px;
-  }
-  .world-readout {
-    padding-block: 9px;
-    font-size: 11px;
-  }
-}
-@media (max-width: 720px) and (orientation: portrait) {
-  .chapters button::after {
-    content: none;
-  }
-}
-
-.program-region {
-  margin: 0 0 16px;
-}
-.region-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(16px, 3vw, 42px);
-  padding: 18px 20px;
-}
-.region-figure {
-  margin: 0;
-}
-.region-map {
-  position: relative;
-  aspect-ratio: 21 / 11;
-  background: #213731 url("assets/earth/cape-canaveral.webp") center / 100% 100% no-repeat;
-  border-radius: 5px;
-  overflow: hidden;
-}
-.region-pin {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  transform: translate(-50%, -50%);
-  border: 1px solid #fff0d6;
-  border-radius: 50%;
-  background: var(--mint);
-  box-shadow: 0 0 0 3px #101c1bc9;
-}
-.region-pin b {
-  position: absolute;
-  left: 10px;
-  bottom: -4px;
-  padding: 2px 5px;
-  border-radius: 3px;
-  background: #12241eee;
-  font: 600 clamp(11px, 1.1vw, 15px) Barlow, sans-serif;
-  color: #fff7e8;
-  white-space: nowrap;
-}
-.region-pin.titusville { left: 35.61%; top: 18.84%; }
-.region-pin.meridian-pad {
-  left: 63.10%;
-  top: 54.19%;
-  width: 9px;
-  height: 9px;
-  background: var(--orange);
-}
-.region-pin.cocoa-beach { left: 56.90%; top: 86.74%; }
-.region-pin.titusville b, .region-pin.cocoa-beach b { left: auto; right: 10px; }
-.region-water {
-  position: absolute;
-  left: 83%;
-  transform: translateX(-50%);
-  padding: 1px 4px;
-  background: #14232cc9;
-  bottom: 14%;
-  font: italic clamp(10px, 1vw, 13px) Barlow, sans-serif;
-  color: #c3d6db;
-  white-space: nowrap;
-}
-.region-figure figcaption, .region-context p {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.region-figure figcaption { margin-top: 7px; }
-.region-figure a { color: var(--mint); text-decoration: underline; text-underline-offset: 2px; }
-.region-context dl { margin: 0 0 13px; }
-.region-context dt { font-weight: 600; font-size: 16px; }
-.region-context dd { margin: 2px 0 10px; color: var(--muted); font-size: 14px; }
-@media (max-width: 720px) {
-  .region-layout { grid-template-columns: 1fr; padding: 14px; }
-}
-
-/* One continuous Earth camera occupies the deck. The studio opens on demand. */
-#views { display: block; }
-#views > [hidden] { display: none; }
-#views .globe-window {
-  height: clamp(330px, 45vh, 620px);
-  min-height: 0;
-}
-#views .view-panel.expanded .globe-window { height: auto; min-height: 100px; }
-.distance-tools {
-  display: grid;
-  grid-template-columns: auto minmax(80px, 1fr) auto;
-  align-items: center;
-  gap: 20px;
-  padding: 11px 16px;
-  border-top: 1px solid var(--edge);
-}
-.distance-tools label { font-size: 14px; font-weight: 600; white-space: nowrap; }
-.distance-tools output { margin-left: 7px; color: var(--mint); font: 12px var(--mono); }
-.distance-tools input { width: 100%; min-width: 0; accent-color: var(--mint); cursor: pointer; }
-.distance-presets { display: flex; gap: 3px; }
-.distance-presets button {
-  min-height: 30px; padding: 3px 10px; border: 1px solid transparent;
-  border-radius: 5px; color: var(--muted); font-size: 13px; font-weight: 600;
-}
-.distance-presets button:hover, .distance-presets button[aria-pressed='true'] {
-  color: var(--ink); background: #25322f; border-color: #475e55;
-}
-#earthPanel .world-readout { color: #c6cdd3; }
-@media (max-width: 720px) {
-  .distance-tools { grid-template-columns: auto minmax(36px, 1fr); gap: 4px 10px; padding: 7px 12px; }
-  .distance-presets { grid-column: 1 / -1; justify-content: space-between; }
-  #views .globe-window { height: clamp(300px, 48vh, 500px); }
-}
-@media (max-height: 510px) and (orientation: landscape) {
-  .view-panel.expanded .distance-tools { padding-block: 2px; }
-  .view-panel.expanded .distance-presets { display: none; }
-}
+  background: #ffc794;
+  box-shadow: 0 0 0 3px #643b25c4, 0 0 0 4px #ffd6b7b3;
+}
+.geo-label[data-side=left] { transform: translate(calc(-100% - 13px), -50%); }
+.geo-label[data-side=left]::before { left: auto; right: -17px; }
 
 .site-label {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
+  border: 1px solid #a39782;
   transform: translate(calc(-50% + var(--label-shift, 0px)), calc(-100% - 7px));
-  color: #fff;
-  background: #101c22df;
-  border: 1px solid #829389;
-  border-radius: 4px;
-  padding: 3px 6px;
-  font: 10px/1.3 var(--mono);
-  white-space: nowrap;
 }
+
 .site-label::after {
   content: '';
   position: absolute;
-  left: calc(50% - var(--label-shift, 0px)); top: 100%;
-  height: 7px; border-left: 1px solid #b2c4ba;
+  left: calc(50% - var(--label-shift, 0px));
+  top: 100%;
+  height: 7px;
+  border-left: 1px solid #d0c9b8;
 }
-.launch-label { border-color: #b3826f; }
+
 .landing-label { transform: translate(calc(-50% + var(--label-shift, 0px)), 8px); }
 .landing-label::after { top: auto; bottom: 100%; }
+
+.distance-tools {
+  display: grid;
+  grid-template-columns: max-content minmax(46px, 1fr) auto;
+  align-items: center;
+  gap: 10px 15px;
+  padding: 11px 16px;
+  border-top: 1px solid #2b373b;
+  background: #142023;
+}
+
+.distance-tools label {
+  color: #d0dad9;
+  font-size: .83rem;
+  font-weight: 500;
+}
+
+.distance-tools output { margin-left: 5px; color: #fff4e6; font: .72rem var(--mono, monospace); white-space: nowrap; }
+.distance-tools input {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  accent-color: #f99e69;
+  cursor: pointer;
+}
+.distance-tools input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #e3a077 var(--range-progress, 0%), #46565a var(--range-progress, 0%));
+}
+.distance-tools input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border: 2px solid #142023;
+  border-radius: 50%;
+  background: #f5c09d;
+  box-shadow: 0 0 0 1px #b38e74;
+}
+.distance-tools input::-moz-range-track { height: 3px; background: #46565a; border-radius: 2px; }
+.distance-tools input::-moz-range-progress { height: 3px; background: #e3a077; }
+.distance-tools input::-moz-range-thumb { width: 10px; height: 10px; border: 1px solid #142023; border-radius: 50%; background: #f5c09d; }
+.distance-tools input:focus-visible { outline: 2px solid #f5c09d; outline-offset: 3px; }
+.distance-presets {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #465156;
+  border-radius: 6px;
+}
+
+.distance-presets button {
+  min-height: 26px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #cfdbd9;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.distance-presets button:hover { color: white; background: #36454a; }
+.distance-presets button[aria-pressed=true] { color: #101b1e; background: #e7e8e0; }
+
+.world-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  padding: 9px 16px;
+  border-top: 1px solid #2d393c;
+  color: #c0ccce;
+  background: #101a1d;
+  font: .67rem/1.4 var(--mono, monospace);
+}
+
+#engineReadout { color: #edf0e9; }
+#engineReadout.firing { color: var(--lens-amber); }
+
+.renderer-status {
+  margin: 7px 2px;
+  color: var(--muted, #555f59);
+  font-size: .875rem;
+}
+
+#studioStatus { margin: 0; padding: 8px 16px; color: #e1e6e5; }
+
+.view-panel.expanded {
+  position: fixed;
+  inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  box-shadow: 0 0 0 100vmax #09100ee8;
+  overflow: auto;
+}
+
+body:has(.view-panel.expanded) { overflow: hidden; }
+.view-panel.expanded .mission-view { flex: 1 0 132px; height: auto; }
+.view-panel.expanded > :not(.mission-view) { flex-shrink: 0; }
+.view-panel.expanded .timeline-panel { color: var(--ink, #19211f); }
+
+.vehicle-window { background: #79888d; }
+.mission-view .scene-caption { left: 20px; bottom: 21px; padding: 7px 11px; border-radius: 4px; background: #10191de6; color: #fff; }
+.scene-caption .micro { color: #c5d0d1; font: .69rem var(--mono, monospace); }
+.scene-caption strong { display: block; margin-top: 3px; font-size: 1.05rem; font-weight: 600; }
+.mission-view .hangar-tools { right: 16px; bottom: 20px; }
+.view-panel .scene-button { position: static; }
+
+@container camera (max-width: 670px) {
+  .distance-tools { grid-template-columns: 1fr auto; gap: 7px 10px; }
+  .distance-tools label { grid-row: 1; }
+  .distance-tools input { grid-column: 1; grid-row: 2; }
+  .distance-presets { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+@container camera (max-width: 485px) {
+  .view-panel > .panel-head { flex-wrap: wrap; padding: 10px 12px; gap: 6px; }
+  .mission-view { height: clamp(305px, 85cqw, 400px); }
+  .mission-view .cam-label { top: 12px; left: 10px; padding: 5px; font-size: .59rem; gap: 5px; }
+  .mission-view .view-tools { top: 8px; right: 8px; padding: 2px; }
+  .view-tools button { width: 29px; height: 29px; }
+  .mission-view .map-legend { left: 7px; gap: 5px; }
+  .mission-view .nasa-credit { right: 7px; }
+  .mission-view .map-legend, .mission-view .nasa-credit { font-size: .59rem; padding: 4px; bottom: 9px; }
+  .distance-tools { padding: 9px 10px; grid-template-columns: auto minmax(25px, 1fr); }
+  .distance-tools input { grid-column: 2; grid-row: 1; }
+  .distance-presets { grid-column: 1 / -1; grid-row: 2; }
+  .distance-presets button { flex: 1; }
+  .world-readout { padding: 7px 10px; font-size: .59rem; }
+  .vehicle-window:has(.hangar-tools:not([hidden])) { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; background: #121c20; }
+  .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption { position: static; display: flex; align-items: center; gap: 7px; padding: 4px 11px 0; background: transparent; }
+  .vehicle-window:has(.hangar-tools:not([hidden])) .scene-caption strong { font-size: .85rem; }
+  .vehicle-window:has(.hangar-tools:not([hidden])) .hangar-tools { position: static; padding: 6px 11px; }
+}
+
+@media (max-height: 510px) and (orientation: landscape) {
+  .view-panel.expanded > .panel-head { padding-block: 3px; }
+  .view-panel.expanded .distance-tools { padding-block: 3px; }
+  .view-panel.expanded .distance-presets { display: none; }
+  .view-panel.expanded .world-readout { padding-block: 3px; }
+  .view-panel.expanded .mission-view { flex-basis: 98px; }
+}
+
+@container camera (max-width: 315px) {
+  .mission-view .map-legend { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .view-panel :is(button, select) { transition: background-color .15s, border-color .15s, color .15s; }
+}

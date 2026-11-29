@@ -1,12 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp, ease, makeRenderer, drawScene, size, orbitInput, surfaceLighting } from './scene.js';
-import { earthModel, missionPosition, launchSite, landingSite, fromWorld } from './world-state.js';
+import { earthModel, missionPosition, launchSite, landingSite, fromWorld, toWorld } from './world-state.js';
 import { freeFlightPosition } from './free-flight.js';
 import { buildVehicle, buildPlatform } from './vehicle.js';
 import { buildAccessLane, towerFoot } from './site-layout.js';
 import { siteImagery, siteSurface } from './site-surface.js';
 
 export const cameraLimits = Object.freeze({ min: 8, max: 38_000_000 });
+export const openingEarthRange = 17_500_000;
 const defaultPose = { yaw: -0.5, pitch: 0.29, distance: 55 };
 const V = (...args) => new T.Vector3(...args);
 const rad = Math.PI / 180, { a, f } = earthModel, b = a * (1 - f), e2 = f * (2 - f);
@@ -28,18 +29,21 @@ function ellipsoid(height = 0) {
   return geometry;
 }
 
-function atmosphereShell() {
+function atmosphereShell(daylight) {
   const material = new T.ShaderMaterial({
-    side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    uniforms: { strength: { value: 0 } },
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { strength: { value: 0 }, sunlight: { value: daylight } },
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>
       varying vec3 normalEye, toEye;
+      varying float lit;
+      uniform vec3 sunlight;
       void main(){
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.);
         normalEye = normalMatrix * normal;
         toEye = -mvPosition.xyz;
+        lit = dot(normal, sunlight);
         gl_Position = projectionMatrix * mvPosition;
         #include <logdepthbuf_vertex>
       }`,
@@ -47,15 +51,36 @@ function atmosphereShell() {
       #include <logdepthbuf_pars_fragment>
       uniform float strength;
       varying vec3 normalEye, toEye;
+      varying float lit;
       void main(){
         #include <logdepthbuf_fragment>
-        float rim = pow(max(0., 1. - abs(dot(normalize(normalEye), normalize(toEye)))), 8.);
-        gl_FragColor = vec4(.14, .43, .93, strength * rim);
+        float rim = pow(1. - clamp(dot(normalize(normalEye), normalize(toEye)), 0., 1.), 2.8);
+        float sunlight = smoothstep(-.2, .45, lit);
+        gl_FragColor = vec4(.22, .57, 1., strength * rim * sunlight);
       }`,
   });
   const shell = new T.Mesh(ellipsoid(65000), material);
   shell.renderOrder = 5;
   return shell;
+}
+
+// A geographic graticule gives the photographic globe a latitude/longitude reference.
+function geographicGrid() {
+  const lines = [];
+  const sample = (lat, lon) => toWorld(lat, lon, 5800);
+  for (let lat = -60; lat <= 60; lat += 30) {
+    for (let lon = -180; lon < 180; lon += 2) lines.push(...sample(lat, lon), ...sample(lat, lon + 2));
+  }
+  for (let lon = -180; lon < 180; lon += 30) {
+    for (let lat = -90; lat < 90; lat += 2) lines.push(...sample(lat, lon), ...sample(lat + 2, lon));
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(lines, 3));
+  const mesh = new T.LineSegments(geometry, new T.LineBasicMaterial({
+    color: 0xc7e0e4, transparent: true, depthWrite: false, opacity: 0,
+  }));
+  mesh.renderOrder = 5;
+  return mesh;
 }
 
 function trace(parent, samples, key, color) {
@@ -110,20 +135,22 @@ export async function createGlobe(canvas, redraw) {
   }
   const planet = new T.Group();
   const globeGeometry = ellipsoid(), normals = globeGeometry.attributes.normal;
-  const daylight = V(2, 1.6, 2.7).normalize(), shades = [];
+  const daylight = V(-.77, .30, .56).normalize(), shades = [];
   for (let i = 0; i < normals.count; i++) {
     const cosine = normals.getX(i) * daylight.x + normals.getY(i) * daylight.y + normals.getZ(i) * daylight.z;
-    const shade = .13 + .87 * ease(cosine, -.15, .48);
+    const shade = .055 + .945 * Math.max(0, cosine);
     shades.push(shade, shade, shade);
   }
   globeGeometry.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
   const earth = new T.Mesh(globeGeometry, new T.MeshBasicMaterial({ map: base, vertexColors: true }));
-  const cloudLayer = new T.Mesh(ellipsoid(3800), new T.MeshLambertMaterial({
-    color: 0xffffff, alphaMap: clouds, transparent: true, opacity: 0, depthWrite: false,
+  const cloudGeometry = ellipsoid(3800);
+  cloudGeometry.setAttribute('color', globeGeometry.getAttribute('color'));
+  const cloudLayer = new T.Mesh(cloudGeometry, new T.MeshBasicMaterial({
+    color: 0xffffff, vertexColors: true, alphaMap: clouds, transparent: true, opacity: 0, depthWrite: false,
   }));
   cloudLayer.renderOrder = 4;
-  const atmosphere = atmosphereShell();
-  planet.add(earth, cloudLayer, atmosphere);
+  const atmosphere = atmosphereShell(daylight), graticule = geographicGrid();
+  planet.add(earth, cloudLayer, atmosphere, graticule);
   scene.add(planet);
 
   const cape = new T.Group();
@@ -206,7 +233,7 @@ export async function createGlobe(canvas, redraw) {
     // Only beyond Earth's radius does the look-at point move toward the planetary centre.
     const rise = ease(Math.log(distance), Math.log(300), Math.log(6e6));
     let elevation = pitch + .77 * Math.cos(pitch) * rise;
-    const aim = center.clone().multiplyScalar(1 - ease(distance, 8e6, 28e6));
+    const aim = center.clone().multiplyScalar(1 - ease(distance, 4e6, openingEarthRange));
     const sy = Math.sin(yaw), cy = Math.cos(yaw), eye = V();
     const placeEye = (angle) => eye.set(sy * Math.cos(angle), Math.sin(angle), cy * Math.cos(angle))
       .applyQuaternion(localFrame).multiplyScalar(distance).add(center);
@@ -253,8 +280,10 @@ export async function createGlobe(canvas, redraw) {
     });
     cloudLayer.material.opacity = .84 * ease(cameraHeight, 15000, 120000);
     cloudLayer.visible = cloudLayer.material.opacity > .001;
-    atmosphere.material.uniforms.strength.value = .64 * ease(cameraHeight, 55000, 190000);
+    atmosphere.material.uniforms.strength.value = .68 * ease(cameraHeight, 55000, 190000);
     atmosphere.visible = atmosphere.material.uniforms.strength.value > .001;
+    graticule.material.opacity = .17 * ease(distance, 5e6, 12e6);
+    graticule.visible = showPaths && graticule.material.opacity > .001;
 
     const lineOpacity = ease(Math.log(distance), Math.log(800), Math.log(6500));
     if (displayedTraces) displayedTraces.group.visible = false;
