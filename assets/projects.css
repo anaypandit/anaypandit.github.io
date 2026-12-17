@@ -1,0 +1,188 @@
+/* A cover can appear inside another project. Reset inherited theme options. */
+[data-theme] {
+  --pattern: none;
+  --accent-ink: var(--accent);
+  --text: #f5f6f8;
+  --muted: color-mix(in srgb, var(--accent) 20%, #c9cbd0);
+  --dim: color-mix(in srgb, var(--accent) 20%, #a2a7b2);
+  --border: color-mix(in srgb, var(--accent) 24%, var(--bg));
+  --surface: color-mix(in srgb, var(--accent) 7%, var(--bg));
+  --wash: color-mix(in srgb, var(--accent) 16%, transparent);
+  --corner: 6px;
+  --button: 5px;
+  color: var(--text);
+  background:
+    var(--pattern),
+    radial-gradient(ellipse at 78% 280px, var(--wash), transparent 580px) top center / 100% 1000px no-repeat,
+    var(--bg);
+}
+[data-theme="space-academy-atlas"] {
+  --bg: #080f26;
+  --accent: #83cfff;
+  --pattern:
+    radial-gradient(circle at 12px 24px, #b6daff55 1px, transparent 1.4px) 0 0 / 133px 89px,
+    radial-gradient(circle at 67px 16px, #b6daff30 .8px, transparent 1.3px) 0 0 / 79px 57px,
+    radial-gradient(circle at 8px 8px, #b6daff24 .6px, transparent 1px) 0 0 / 37px 41px;
+}
+[data-theme="rocket-flight-lab"] {
+  --bg: #1c100e;
+  --accent: #ff9961;
+  --pattern: repeating-linear-gradient(120deg, transparent 0 34px, #ff965810 35px);
+}
+[data-theme="vex-robotics"] {
+  --bg: #171519;
+  --accent: #ff736a;
+  --pattern: radial-gradient(#ff736a33 1px, transparent 1.3px) 0 0 / 15px 15px;
+  --corner: 2px;
+  --button: 0px;
+}
+[data-theme="model-aviation"] {
+  --bg: #082837;
+  --accent: #9ce9ff;
+  --pattern:
+    linear-gradient(#afffff10 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, #afffff10 1px, transparent 1px) 0 0 / 32px 32px;
+}
+[data-theme="mindbloom"] {
+  --bg: #edf7ef;
+  --accent: #196344;
+  --text: #10372f;
+  --muted: #325b4d;
+  --dim: #416552;
+  --wash: #9de0bc99;
+  --corner: 26px;
+  --button: 40px;
+}
+[data-theme="focus-coach"] {
+  --bg: #1b1532;
+  --accent: #ceb2ff;
+  --corner: 30px;
+  --button: 40px;
+  --wash: #936ddd59;
+}
+[data-theme="financial-literacy"] {
+  --bg: #faf4e3;
+  --accent: #175440;
+  --text: #182f28;
+  --muted: #415647;
+  --dim: #536657;
+  --wash: #f4d98961;
+  --accent-ink: #996000;
+  --pattern: repeating-linear-gradient(180deg, transparent 0 33px, #27614317 34px);
+  --button: 2px;
+}
+[data-theme="roblox-projects"] {
+  --bg: #190e29;
+  --accent: #ff96df;
+  --pattern:
+    repeating-linear-gradient(30deg, transparent 0 35px, #ff96df15 36px),
+    repeating-linear-gradient(-30deg, transparent 0 35px, #ff96df15 36px);
+  --button: 0px;
+}
+
+/* Keep type, imagery and controls in the palette throughout the case study. */
+[data-theme] :is(nav a, .header-github, .case-facts p, .project-note) { color: var(--muted); }
+[data-theme] :is(nav a, .header-github, .back-link):hover { color: var(--accent); }
+[data-theme] .monogram { border-color: var(--border); }
+[data-theme] .case-top { position: relative; padding-right: 29%; }
+[data-theme] .case-top h1 { font-size: clamp(44px, 6vw, 78px); text-wrap: balance; }
+[data-theme] .case-lead { max-width: 62ch; text-wrap: pretty; }
+[data-theme] :is(.case-figure > .case-image, .project-note, .focus-visual) {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: var(--corner);
+}
+[data-theme] .project-note { border-left-color: var(--accent); }
+[data-theme] .project-gallery img { border-radius: var(--corner); }
+[data-theme] .button { border-radius: var(--button); }
+[data-theme] .button:hover { background: color-mix(in srgb, var(--accent) 84%, var(--text)); }
+[data-theme] :is(.case-facts .micro, .case-story h2) { color: var(--accent); }
+:is([data-theme="mindbloom"], [data-theme="financial-literacy"]) :is(h1, h2) {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+[data-theme="financial-literacy"] .case-facts > div { border-top: 3px double var(--accent); }
+[data-theme="rocket-flight-lab"] h1 { font-style: italic; }
+[data-theme="model-aviation"] h1 { font-family: var(--mono); letter-spacing: -.075em; }
+:is([data-theme="vex-robotics"], [data-theme="roblox-projects"]) h1 {
+  text-transform: uppercase;
+  font-weight: 900;
+}
+[data-theme="roblox-projects"] .button { box-shadow: 4px 4px 0 #9650ea; }
+[data-theme="roblox-projects"] .experience-links {
+  padding: 0;
+  list-style: none;
+  counter-reset: game;
+}
+.experience-links li a {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  text-decoration: none;
+}
+.experience-links li a::before {
+  counter-increment: game;
+  content: counter(game, decimal-leading-zero);
+  font: 12px var(--mono);
+  color: var(--dim);
+}
+.experience-links li a::after { content: '↗'; margin-left: auto; }
+.experience-links li a:hover { color: var(--text); }
+
+.project-mark {
+  color: var(--accent-ink);
+  width: 29%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.case-top .project-mark {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+}
+.project-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+}
+.project-cover .project-mark { width: min(60vw, 45vh, 360px); }
+
+/* Give the two projects with demos the same clickable row as the rest.
+   The direct demo links retain their own hit targets. */
+.project-with-demo { position: relative; }
+.project-with-demo h3 a::after { content: ''; position: absolute; inset: 0; }
+.project-with-demo .project-demo { position: relative; }
+
+@media (max-width: 760px) {
+  [data-theme] .case-top { padding-right: 0; }
+  .case-top .project-mark { width: 105px; top: 0; translate: none; }
+  [data-theme] .case-top .back-link { margin-bottom: 62px; }
+  [data-theme] .case-top h1 { font-size: clamp(36px, 11vw, 54px); }
+  .project-mark { stroke-width: 2; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project-cover .project-mark { animation: unfold .56s cubic-bezier(.2,.76,.18,1) both; }
+  [data-theme="rocket-flight-lab"].project-cover path:not([fill]),
+  [data-theme="model-aviation"].project-cover path:first-child {
+    animation: trace .53s ease-out both;
+  }
+  [data-theme="vex-robotics"].project-cover .project-mark,
+  [data-theme="roblox-projects"].project-cover .project-mark {
+    animation-name: turn;
+  }
+  .arriving :is(.site-header, .case-top > :not(svg), main > :not(.case-top), .site-footer) {
+    animation: arrive .4s .08s ease-out backwards;
+  }
+  .arriving .case-top :is(.case-lead, .case-links) { animation-delay: .15s; }
+  .arriving main > :not(.case-top) { animation-delay: .2s; }
+}
+@keyframes trace { from { stroke-dasharray: 0 1000; } to { stroke-dasharray: 1000 1000; } }
+@keyframes turn { from { opacity: 0; transform: scale(.55) rotate(-60deg); } }
+@keyframes unfold { from { opacity: 0; transform: scale(.55); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
