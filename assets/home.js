@@ -2,13 +2,7 @@
   const $ = selector => document.querySelector(selector);
   const stage = $('.landscape');
   const sky = $('.sky');
-  const course = $('.course');
   const plane = $('.aircraft');
-  const play = $('.play');
-  const motion = $('.motion');
-  const flight = $('.flight');
-  const result = $('.result');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   function localTime() { $('#local-time').textContent = clock.format(new Date()); }
   localTime();
@@ -46,7 +40,7 @@
     feature.onclose = () => feature.querySelector('iframe')?.remove();
   }
 
-  if (!sky.getContext('2d') || !course.getContext('2d')) return;
+  if (!sky.getContext('2d')) return;
   const tau = Math.PI * 2;
   let w, h, compact;
   const fit = canvas => {
@@ -58,8 +52,7 @@
     return ctx;
   };
 
-  // Static landscape painted at the display resolution. Only the little plane
-  // and its propeller move until a visitor starts a flight.
+  // Paint the landscape and the plane’s trail together at display resolution.
   function landscape() {
     w = stage.clientWidth;
     h = stage.clientHeight;
@@ -203,12 +196,7 @@
     g.putImageData(pixels,0,0);
     rect(c.createPattern(grain,'repeat'),0,0,w,h);
     rect(stops(c.createLinearGradient(0,.91*h,0,h),[[0,'#0b111c00'],[1,'#0b111c']]),0,h*.91,w,h*.09);
-    fit(course);
-    if (!stage.classList.contains('playing')) trail();
-  }
-  function trail() {
-    const c=course.getContext('2d');
-    c.clearRect(0,0,w,h);
+
     c.save();
     c.translate(w*(compact ? .6 : .74),h*(compact ? .61 : .42));
     const u=plane.offsetWidth/300;
@@ -229,150 +217,6 @@
     c.restore();
   }
 
-  const controls=$('.controls');
-  const exit=$('.exit');
-  const score=$('.score');
-  const ctx=course.getContext('2d');
-  const heights=[.51,.34,.55,.69,.45,.28,.48,.65];
-  let frame, last, y, target, pitch, distance, passed, points, running;
-  const keys=new Set();
-  const sparks=[];
-  const wake=[];
-  const clampY = n => Math.max(.16, Math.min(.84, n));
-  function updateScore() { score.textContent = points+' / '+heights.length+' rings'; }
-  function fly(now) {
-    if (!running) return;
-    const dt = Math.min(.045,Math.max(0,(now-last)/1000));
-    last=now;
-    const speed = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
-    target=clampY(target+speed*dt*.56);
-    y+=(target-y)*(1-Math.exp(-dt*10));
-    pitch+=(Math.max(-23,Math.min(23,(target-y)*210))-pitch)*(1-Math.exp(-dt*12));
-    plane.style.transform = `translate(-50%,calc(${y*h}px - 50%)) rotate(${pitch}deg)`;
-    ctx.clearRect(0,0,w,h);
-    distance+=dt/(compact?2.7:2.45);
-    const rx=w*.24, ry=y*h;
-    const r=Math.min(h*.104,w*.138);
-    const smoke=ctx.createLinearGradient(0,0,rx,0);
-    smoke.addColorStop(0,'#ffefce00');
-    smoke.addColorStop(1,'#fff8e1bb');
-    wake.push({x:rx,y:ry});
-    ctx.strokeStyle=smoke;
-    ctx.lineWidth=2;
-    ctx.beginPath();
-    for(const point of wake) {
-      ctx.lineTo(point.x,point.y);
-      point.x-=w*dt*.65;
-    }
-    ctx.stroke();
-    while(wake.length && wake[0].x<0) wake.shift();
-    heights.forEach((level,i) => {
-      const p=.73+i*.6-distance;
-      if (p> .85 || p<-.35) return;
-      const x=rx+w*p, cy=level*h;
-      if (p<=0 && i===passed) {
-        passed++;
-        if(Math.abs(ry-cy)<r) {
-          points++;
-          updateScore();
-          for(let j=0;j<24;j++) sparks.push({x,y:cy,a:j*tau/24,age:0});
-        }
-      }
-      ctx.save();
-      ctx.translate(x,cy);
-      ctx.globalAlpha=Math.min(1,Math.max(0,1+p*5));
-      ctx.beginPath();
-      ctx.ellipse(0,0,r*.34,r,0,0,tau);
-      ctx.lineWidth=10;
-      ctx.strokeStyle='#9e4119';
-      ctx.stroke();
-      ctx.strokeStyle='#ffbe48';
-      ctx.lineWidth=7;
-      ctx.stroke();
-      ctx.lineWidth=3;
-      ctx.strokeStyle='#fff8c5';
-      ctx.setLineDash([r*.32,r*.21]);
-      ctx.lineDashOffset=distance*120;
-      ctx.stroke();
-      ctx.restore();
-    });
-    for(let j=sparks.length-1;j>=0;j--) {
-      const part=sparks[j];
-      part.age+=dt*1.8;
-      if (part.age>=1) { sparks.splice(j,1); continue; }
-      const d=r*(.92+part.age*.88);
-      ctx.fillStyle=j%2?'#fff5cf':'#ffb242';
-      ctx.fillRect(part.x+Math.cos(part.a)*d,part.y+Math.sin(part.a)*d,6*(1-part.age),6*(1-part.age));
-    }
-    if(distance>.73+(heights.length-1)*.6+.29){
-      running=false;
-      controls.hidden=true;
-      result.hidden=false;
-      exit.hidden=true;
-      $('.result h2').textContent=points+' of 8 rings';
-      $('.replay').focus({preventScroll:true});
-      return;
-    }
-    frame=requestAnimationFrame(fly);
-  }
-  function begin() {
-    stage.scrollIntoView({block:'start',behavior:'instant'});
-    stage.classList.add('playing');
-    resize();
-    flight.hidden=false;
-    result.hidden=true;
-    controls.hidden=exit.hidden=false;
-    plane.disabled=true;
-    y=target=.51;
-    keys.clear();
-    sparks.length=wake.length=0;
-    distance=passed=points=pitch=0;
-    updateScore();
-    exit.focus({preventScroll:true});
-    running=true;
-    last=performance.now();
-    fly(last);
-  }
-  function leave(event) {
-    cancelAnimationFrame(frame);
-    running=false;
-    flight.hidden=true;
-    stage.classList.remove('playing');
-    resize();
-    plane.disabled=false;
-    plane.style.transform='';
-    trail();
-    if (event?.type !== 'focusin') play.focus({preventScroll:true});
-  }
-  [play,plane,$('.replay')].forEach(button=>button.addEventListener('click',begin));
-  [exit,$('.finish')].forEach(button=>button.addEventListener('click',leave));
-  document.addEventListener('focusin',event=>{
-    if (!flight.hidden && !flight.contains(event.target)) leave(event);
-  });
-  document.addEventListener('keydown',event=>{
-    if(flight.hidden) return;
-    if(event.key==='Escape') leave();
-    if(running && ['ArrowUp','ArrowDown'].includes(event.key)) {
-      event.preventDefault();
-      keys.add(event.key);
-    }
-  });
-  document.addEventListener('keyup',event=>keys.delete(event.key));
-  window.addEventListener('blur',()=>keys.clear());
-  function steer(event) {
-    if(!running || event.target.closest('button')) return;
-    target=clampY((event.clientY-stage.getBoundingClientRect().top)/h);
-  }
-  flight.addEventListener('pointerdown',steer);
-  flight.addEventListener('pointermove',steer);
-  function setStill(still) {
-    stage.classList.toggle('still',still);
-    motion.setAttribute('aria-label',still?'Resume animation':'Pause animation');
-  }
-  setStill(reduced.matches);
-  reduced.addEventListener('change',()=>setStill(reduced.matches));
-  motion.addEventListener('click',()=>setStill(!stage.classList.contains('still')));
-  play.hidden=plane.hidden=motion.hidden=false;
   landscape();
   const resize = () => {
     if(stage.clientWidth!==w || stage.clientHeight!==h) landscape();

@@ -154,6 +154,9 @@
 }
 .arriving .project-cover { pointer-events: none; }
 @media (max-width: 760px) {
+  .site-header .header-socials { display: flex; }
+  .site-header .x-profile { display: flex; gap: 3px; min-height: 40px; }
+  .site-header { gap: 10px; }
   [data-theme] .case-top { padding-right: 0; }
   .case-top .project-mark { width: 105px; top: 0; translate: none; }
   [data-theme] .case-top .back-link { margin-bottom: 62px; }
