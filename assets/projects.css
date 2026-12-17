@@ -1,4 +1,4 @@
-/* A cover can appear inside another project. Reset inherited theme options. */
+/* Case study palettes and surface treatments. */
 [data-theme] {
   --pattern: none;
   --accent-ink: var(--accent);
@@ -147,18 +147,12 @@
 .project-cover {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 9999;
-  display: grid;
-  place-items: center;
+  touch-action: none;
 }
-.project-cover .project-mark { width: min(60vw, 45vh, 360px); }
-
-/* Give the two projects with demos the same clickable row as the rest.
-   The direct demo links retain their own hit targets. */
-.project-with-demo { position: relative; }
-.project-with-demo h3 a::after { content: ''; position: absolute; inset: 0; }
-.project-with-demo .project-demo { position: relative; }
-
+.arriving .project-cover { pointer-events: none; }
 @media (max-width: 760px) {
   [data-theme] .case-top { padding-right: 0; }
   .case-top .project-mark { width: 105px; top: 0; translate: none; }
@@ -166,23 +160,3 @@
   [data-theme] .case-top h1 { font-size: clamp(36px, 11vw, 54px); }
   .project-mark { stroke-width: 2; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .project-cover .project-mark { animation: unfold .56s cubic-bezier(.2,.76,.18,1) both; }
-  [data-theme="rocket-flight-lab"].project-cover path:not([fill]),
-  [data-theme="model-aviation"].project-cover path:first-child {
-    animation: trace .53s ease-out both;
-  }
-  [data-theme="vex-robotics"].project-cover .project-mark,
-  [data-theme="roblox-projects"].project-cover .project-mark {
-    animation-name: turn;
-  }
-  .arriving :is(.site-header, .case-top > :not(svg), main > :not(.case-top), .site-footer) {
-    animation: arrive .4s .08s ease-out backwards;
-  }
-  .arriving .case-top :is(.case-lead, .case-links) { animation-delay: .15s; }
-  .arriving main > :not(.case-top) { animation-delay: .2s; }
-}
-@keyframes trace { from { stroke-dasharray: 0 1000; } to { stroke-dasharray: 1000 1000; } }
-@keyframes turn { from { opacity: 0; transform: scale(.55) rotate(-60deg); } }
-@keyframes unfold { from { opacity: 0; transform: scale(.55); } }
-@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }

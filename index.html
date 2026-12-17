@@ -1,115 +1,148 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1013"><title>Anay Pandit</title><meta name="description" content="Student, builder, and always curious. Explore Anay Pandit’s software, VEX robotics, and aerospace projects."><link rel="canonical" href="https://anaypandit.github.io/"><meta property="og:type" content="website"><meta property="og:title" content="Anay Pandit"><meta property="og:description" content="Student, builder, and always curious. Explore Anay Pandit’s software, VEX robotics, and aerospace projects."><meta property="og:url" content="https://anaypandit.github.io/"><meta property="og:image" content="https://anaypandit.github.io/assets/social-preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=press-magazine"><link rel="stylesheet" href="/assets/projects.css"><script src="/assets/site.js" defer></script><script src="/assets/projects.js" defer></script></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a class="brand" href="/" aria-label="Anay Pandit home"><span class="monogram" aria-hidden="true">a<span>p</span></span>ANAY PANDIT</a><nav aria-label="Main navigation"><a href="/#work">Work</a><a href="/#about">About</a></nav><div class="header-socials"><a class="header-github" href="https://github.com/anaypandit" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a><a class="header-github" href="https://www.linkedin.com/in/anaypandit/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a></div></header><main id="main">
-  <section class="portfolio-intro portfolio-intro--with-photo" id="about">
-    <div class="portfolio-bio">
-      <h1>Hi, I’m Anay Pandit.</h1>
-      <p>I’m a student at ASMSA in Arkansas. I build software and robots and use simulations to explore aerospace.</p>
-      <p class="bio-detail">I started building at nine, skipped fourth and ninth grades, and began junior year at 14.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1421"><title>Anay Pandit</title><meta name="description" content="Student, builder, and always curious. Explore Anay Pandit’s software, VEX robotics, and aerospace projects."><link rel="canonical" href="https://anaypandit.github.io/"><meta property="og:type" content="website"><meta property="og:title" content="Anay Pandit"><meta property="og:description" content="Student, builder, and always curious. Explore Anay Pandit’s software, VEX robotics, and aerospace projects."><meta property="og:url" content="https://anaypandit.github.io/"><meta property="og:image" content="https://anaypandit.github.io/assets/social-preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/home.css">
+<link rel="stylesheet" href="/assets/projects.css?v=flight">
+<script src="/assets/projects.js?v=flight" defer></script>
+<script src="/assets/home.js" defer></script>
+<noscript><style>.poster,.location b {display:none}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#work">Skip to projects</a>
+<main id="main">
+  <section class="landscape" aria-label="Introduction and flight game" id="top">
+    <canvas class="sky" aria-hidden="true"></canvas>
+    <canvas class="course" aria-hidden="true"></canvas>
+    <header class="wrap topbar">
+      <a class="logo" href="/" aria-label="Anay Pandit home"><svg aria-hidden="true" viewBox="0 0 76 40" fill="currentColor"><path d="M1 31h9L29 4h9l4 31H31l-.5-7h-9l-5 7H4zm24-10h5l-.6-7zM47 4h16c17 0 10 21-2 21h-8l-2 10H40zm8 14h4c4 0 6-7 2-7h-5z" fill-rule="evenodd"/></svg></a>
+      <nav aria-label="Main navigation"><a href="#work">Projects</a><a href="#about">About</a><a href="#press">Press</a></nav>
+      <div class="header-socials"><a class="header-github" href="https://github.com/anaypandit" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a><a class="header-github" href="https://www.linkedin.com/in/anaypandit/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a></div>
+    </header>
+    <div class="wrap intro">
+      <div class="location"><span></span> Arkansas, USA <b>·</b> <time id="local-time"></time></div>
+      <h1>Anay Pandit<span>.</span></h1>
+      <p>I’m a student at ASMSA. I build robots, write software, and fly model airplanes.</p>
+      <div class="actions">
+        <a href="#work" class="primary">View projects <span aria-hidden="true">↓</span></a>
+        <button class="play" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7" aria-hidden="true"><path d="M9 6H7C4 6 3 8 2 13S3 22 8 16H16C21 22 23 18 22 13S20 6 17 6Z"/><path d="M6 11H10M8 9V13M15 12h.3M18 10h.3"/></svg> Fly the plane</button>
+      </div>
     </div>
-    <figure class="portfolio-photo">
-      <img src="/assets/anay-pandit.webp" width="1440" height="1080" alt="Anay Pandit outside an engineering building" fetchpriority="high">
-    </figure>
+    <button class="aircraft" aria-label="Play the flight game" tabindex="-1" hidden><span><img src="/assets/plane.svg" alt="" draggable="false"><i></i></span></button>
+    <div class="flight" hidden>
+      <div class="instruments"><strong>Ring run</strong><span class="score" aria-live="polite"></span>
+        <button class="exit">Exit <span aria-hidden="true">×</span></button></div>
+      <p class="controls" id="controls">Fly through 8 rings. Drag up and down or use ↑ and ↓.</p>
+      <div class="result" hidden>
+        <p>Flight complete</p><h2></h2>
+        <button class="primary replay">Fly again <span aria-hidden="true">↻</span></button>
+        <button class="finish">Back to site</button>
+      </div>
+    </div>
+    <button class="motion" aria-label="Pause animation" hidden><span aria-hidden="true"></span></button>
   </section>
-
-  <section class="portfolio-work" id="work">
-    <h2>Projects</h2>
-    <ul class="portfolio-projects" id="recognition">
-      <li class="project-with-demo">
-        <div>
-          <h3><a href="/projects/space-academy-atlas/">Space Academy Atlas</a></h3>
-          <p>Explore 41 sites across 17 states and compare satellite views with 3D models of proposed U.S. Space Academy campuses.</p>
+  <section id="work" class="wrap section">
+    <div class="section-title"><h2>Projects<sup>08</sup></h2>
+      <div class="views" aria-label="Project layout" role="group" hidden>
+        <button aria-label="Grid view" aria-pressed="true" data-layout="grid"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2h7v7H2zm9 0h7v7h-7zM2 11h7v7H2zm9 0h7v7h-7z"/></svg></button>
+        <button aria-label="List view" aria-pressed="false" data-layout="list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 3h3v2H1zm5 0h13v2H6zM1 9h3v2H1zm5 0h13v2H6zM1 15h3v2H1zm5 0h13v2H6z"/></svg></button>
+      </div>
+    </div>
+    <ul class="projects" id="recognition">
+      <li class="project project-with-demo" data-key="space-academy-atlas">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>01 / Interactive map</span></div>
+        <div class="description">
+          <h3><a href="/projects/space-academy-atlas/">Space Academy Atlas <span aria-hidden="true">↗</span></a></h3>
+          <p>Compare satellite imagery and 3D campus models at 41 proposed sites across 17 states.</p>
+          <div class="result-line"><a class="project-demo" href="/space-academy-atlas/">Explore the atlas ↗</a></div>
         </div>
-        <a class="project-demo" href="/space-academy-atlas/">Explore the atlas <span aria-hidden="true">↗</span></a>
       </li>
-      <li class="project-with-demo">
-        <div>
-          <h3><a href="/projects/rocket-flight-lab/">Rocket Flight Lab</a></h3>
-          <p>Follow a two-stage rocket from Cape Canaveral, watch the booster return, and inspect the vehicle in 3D.</p>
+      <li class="project project-with-demo" data-key="rocket-flight-lab">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>02 / Flight simulation</span></div>
+        <div class="description">
+          <h3><a href="/projects/rocket-flight-lab/">Rocket Flight Lab <span aria-hidden="true">↗</span></a></h3>
+          <p>Launch from Cape Canaveral, follow a booster back to its landing pad, and inspect the rocket in 3D.</p>
+          <div class="result-line"><a class="project-demo" href="/demos/rocket-flight-lab/">Try the simulator ↗</a></div>
         </div>
-        <a class="project-demo" href="/demos/rocket-flight-lab/">Try the simulator <span aria-hidden="true">↗</span></a>
       </li>
-      <li>
-        <a href="/projects/vex-robotics/">
-          <div>
-            <h3>VEX Robotics</h3>
-            <p>I’m president of ASMSA Robotics. I also helped start and captain Pinnacle View’s robotics program.</p>
-          </div>
-          <span class="project-result">Arkansas State titles · Worlds qualification</span>
-          <span class="project-arrow" aria-hidden="true">↗</span>
-        </a>
+      <li class="project" data-key="vex-robotics">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>03 / Robotics</span></div>
+        <div class="description">
+          <h3><a href="/projects/vex-robotics/">VEX Robotics <span aria-hidden="true">↗</span></a></h3>
+          <p>I lead ASMSA Robotics and helped start and captain the robotics program at Pinnacle View.</p>
+          <div class="result-line">Arkansas state titles · Worlds qualification</div>
+        </div>
       </li>
-      <li>
-        <a href="/projects/model-aviation/">
-          <div>
-            <h3>Model Aviation</h3>
-            <p>I built a radio-controlled airplane and work on club projects as president of ASMSA’s Model Aviation Student Club.</p>
-          </div>
-          <span class="project-arrow" aria-hidden="true">↗</span>
-        </a>
+      <li class="project" data-key="model-aviation">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>04 / Aerospace</span></div>
+        <div class="description">
+          <h3><a href="/projects/model-aviation/">Model Aviation <span aria-hidden="true">↗</span></a></h3>
+          <p>I built a radio-controlled airplane and lead the Model Aviation Student Club at ASMSA.</p>
+        </div>
       </li>
-      <li>
-        <a href="/projects/mindbloom/">
-          <div>
-            <h3>MindBloom</h3>
-            <p>Our team built a prototype that turns student wellness check-ins into patterns counselors can review.</p>
-          </div>
-          <span class="project-result">4th place · $2,000 team prize</span>
-          <span class="project-arrow" aria-hidden="true">↗</span>
-        </a>
+      <li class="project" data-key="mindbloom">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>05 / Student wellness</span></div>
+        <div class="description">
+          <h3><a href="/projects/mindbloom/">MindBloom <span aria-hidden="true">↗</span></a></h3>
+          <p>Our team built a prototype that helps counselors spot patterns in student wellness check-ins.</p>
+          <div class="result-line">4th place · $2,000 team prize</div>
+        </div>
       </li>
-      <li>
-        <a href="/projects/focus-coach/">
-          <div>
-            <h3>Focus Coach</h3>
-            <p>I helped develop and presented a hackathon prototype designed to help people refocus when they get distracted.</p>
-          </div>
-          <span class="project-result">Hackathon winner · $2,100 team award</span>
-          <span class="project-arrow" aria-hidden="true">↗</span>
-        </a>
+      <li class="project" data-key="focus-coach">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>06 / AI & well-being</span></div>
+        <div class="description">
+          <h3><a href="/projects/focus-coach/">Focus Coach <span aria-hidden="true">↗</span></a></h3>
+          <p>I helped build and demo a prototype that gives people a gentle nudge when they get distracted.</p>
+          <div class="result-line">Hackathon winner · $2,100 team award</div>
+        </div>
       </li>
-      <li>
-        <a href="/projects/financial-literacy/">
-          <div>
-            <h3>Financial Literacy in Roblox</h3>
-            <p>I built a virtual bank in Roblox to explore how a game could teach basic money skills.</p>
-          </div>
-          <span class="project-result">Pitch N’ Punch · 1st place</span>
-          <span class="project-arrow" aria-hidden="true">↗</span>
-        </a>
+      <li class="project" data-key="financial-literacy">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>07 / Game design</span></div>
+        <div class="description">
+          <h3><a href="/projects/financial-literacy/">Financial Literacy in Roblox <span aria-hidden="true">↗</span></a></h3>
+          <p>I built a virtual bank in Roblox where players can practice managing money.</p>
+          <div class="result-line">Pitch N’ Punch · 1st place</div>
+        </div>
       </li>
-      <li>
-        <a href="/projects/roblox-projects/">
-          <div>
-            <h3>Roblox Projects</h3>
-            <p>I started building Roblox games at age 10. My profile lists five experiences I built or helped build.</p>
-          </div>
-          <span class="project-arrow" aria-hidden="true">↗</span>
-        </a>
+      <li class="project" data-key="roblox-projects">
+        <div class="poster" aria-hidden="true"><canvas></canvas><span>08 / Game development</span></div>
+        <div class="description">
+          <h3><a href="/projects/roblox-projects/">Roblox Projects <span aria-hidden="true">↗</span></a></h3>
+          <p>Five games I built or helped build, starting when I was ten.</p>
+        </div>
       </li>
     </ul>
   </section>
-
-  <section class="portfolio-work portfolio-press" id="press">
-    <h2>Press</h2>
-    <div class="press-grid">
-      <figure class="portfolio-photo press-magazine">
-        <div class="press-magazine-images">
-          <img src="/assets/ai-arkansas-issue-1-cover.webp" width="541" height="700" alt="Front cover of AI Arkansas Magazine, Issue 1" loading="lazy" decoding="async">
-          <img src="/assets/generational-innovation.webp" width="1280" height="960" alt="Open magazine spread titled Generational Innovation with a photo of Anay and Yogesh Pandit" loading="lazy" decoding="async">
-        </div>
-        <figcaption>
-          <strong>Generational Innovation</strong>
-          <span>AI Arkansas Magazine · Issue 1 · Kody Ford</span>
-          <a class="photo-credit" href="/assets/generational-innovation.pdf" type="application/pdf">Read the feature (PDF)</a>
-        </figcaption>
-      </figure>
-      <figure>
-        <iframe class="press-video" src="https://www.youtube-nocookie.com/embed/u_fTiRoSkpI" title="Pinnacle View Robotics heads to the VEX World Championship" width="560" height="315" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
-        <figcaption><a class="photo-credit" href="https://www.youtube.com/watch?v=u_fTiRoSkpI">Pinnacle View Robotics heads to Worlds · Watch on YouTube</a></figcaption>
-      </figure>
-      <figure>
-        <iframe class="press-article" src="https://ualr.edu/news/2025/08/07/mental-health-ai-hackathon/embed/" title="UA Little Rock’s coverage of its first AI and Mental Health Hackathon" width="600" height="470" loading="lazy" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe>
-        <figcaption><a class="photo-credit" href="https://ualr.edu/news/2025/08/07/mental-health-ai-hackathon/">Read the full article at UA Little Rock</a></figcaption>
-      </figure>
+  <section id="about" class="wrap section">
+    <img src="/assets/anay-pandit.webp" width="1440" height="1080" alt="Anay Pandit outside an engineering building" loading="lazy">
+    <div>
+      <h2>About me</h2>
+      <p>I’m Anay, a student at the Arkansas School for Mathematics, Sciences, and the Arts. I started building things at nine, skipped fourth and ninth grades, and began junior year at 14.</p>
+      <p>At school, I lead our robotics and model aviation clubs. Some days that means working on a drivetrain. Other days it means figuring out why a plane didn’t fly the way we expected.</p>
+      <div class="header-socials"><a class="header-github" href="https://github.com/anaypandit" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a><a class="header-github" href="https://www.linkedin.com/in/anaypandit/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a></div>
     </div>
   </section>
-</main><footer class="site-footer"><div><a class="brand" href="/">ANAY PANDIT<span class="brand-dot" aria-hidden="true"></span></a></div><div><div class="footer-socials"><a class="" href="https://github.com/anaypandit" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a><a href="https://www.linkedin.com/in/anaypandit/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a></div><span class="footer-date">© 2026 Anay Pandit</span></div></footer></body></html>
+  <section id="press" class="wrap section">
+    <h2>In the press</h2>
+    <div class="press-grid">
+      <a href="/assets/generational-innovation.pdf" type="application/pdf">
+        <img src="/assets/generational-innovation.webp" alt="Magazine spread featuring Anay and Yogesh Pandit" width="1280" height="960" loading="lazy">
+        <span>AI Arkansas · Kody Ford · Issue 1</span>
+        <h3>Generational Innovation (PDF) ↗</h3>
+      </a>
+      <a data-embed="https://www.youtube-nocookie.com/embed/u_fTiRoSkpI" href="https://www.youtube.com/watch?v=u_fTiRoSkpI">
+        <img src="/assets/vex-robot.webp" alt="QSE Robotics competition robot" loading="lazy" width="1400" height="900">
+        <span>YouTube · Video</span>
+        <h3>Pinnacle View Robotics heads to Worlds ↗</h3>
+      </a>
+      <a data-embed="https://ualr.edu/news/2025/08/07/mental-health-ai-hackathon/embed/" href="https://ualr.edu/news/2025/08/07/mental-health-ai-hackathon/">
+        <img src="/assets/focus-coach-award.webp" alt="The Focus Coach team with their award" width="1237" height="960" loading="lazy">
+        <span>UA Little Rock · News</span>
+        <h3>AI and Mental Health Hackathon ↗</h3>
+      </a>
+    </div>
+  </section>
+</main>
+<dialog id="feature" aria-label="Press coverage">
+  <div><a target="_blank" rel="noopener noreferrer">Open original ↗</a><button aria-label="Close preview">Close ×</button></div>
+</dialog>
+<footer class="wrap"><a class="logo" href="/" aria-label="Anay Pandit home"><svg aria-hidden="true" viewBox="0 0 76 40" fill="currentColor"><path d="M1 31h9L29 4h9l4 31H31l-.5-7h-9l-5 7H4zm24-10h5l-.6-7zM47 4h16c17 0 10 21-2 21h-8l-2 10H40zm8 14h4c4 0 6-7 2-7h-5z" fill-rule="evenodd"/></svg></a><span>© 2026 Anay Pandit</span><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
