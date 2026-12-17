@@ -1,3 +1,64 @@
+@font-face {
+  font-family: Instrument;
+  src: url(/demos/rocket-flight-lab/assets/fonts/instrument-sans.woff2) format("woff2");
+  font-weight:400 700;
+  font-display:swap;
+}
+.mast, .mast nav, .profiles, .profiles a, .logo {
+  display:flex; align-items:center;
+}
+.mast { gap:34px; height:88px; color:var(--text); font:550 15px/1.35 Instrument,sans-serif; letter-spacing:-.015em; }
+.logo { width:43px; transform:skew(-7deg); }
+.logo svg { width:100%; }
+.mast nav { gap:24px; margin:0; }
+.mast nav a { font:inherit; color:var(--muted); transition:color .18s; padding:7px 0; }
+.mast nav a:hover { color:var(--text); }
+.mast nav a:after { display:none; }
+.profiles { margin-left:auto; margin-right:-6px; gap:7px; }
+.profiles a {
+  justify-content:center; width:35px; height:35px; border-radius:10px;
+  transition:background .2s, transform .22s; color:var(--text);
+}
+.profiles a:hover { background:color-mix(in srgb,currentColor 7%,transparent); transform:translateY(-2px); }
+[data-theme] { --sans:Instrument,-apple-system,sans-serif; }
+[data-theme] .mast {
+  max-width:1152px; width:calc(100% - 96px); margin:auto;
+  border-bottom:1px solid var(--border);
+}
+[data-theme] .logo { color:var(--accent); }
+[data-theme] .case-story p { font-size:17px; line-height:1.75; }
+[data-theme] .case-facts p { font-size:14px; }
+[data-theme] .case-story h2 { font-size:31px; }
+[data-theme] .case-top .back-link { font-size:12px; }
+[data-theme] .case-links a { font-size:14px; }
+[data-theme] .next-project { transition:color .2s; }
+[data-theme] .next-project i { transition:transform .25s; }
+[data-theme] .next-project:hover i { transform:translate(3px,-3px); }
+@media(max-width:1000px) {
+  [data-theme] .mast { width:calc(100% - 64px); }
+}
+@media(max-width:760px) {
+  [data-theme] .mast { width:calc(100% - 44px); }
+  [data-theme] .case-story p { font-size:16px; }
+  [data-theme] .case-story h2 { font-size:26px; }
+  .mast { gap:20px; height:72px; font-size:14px; }
+  .mast nav { gap:16px; }
+  .profiles { gap:1px; }
+}
+@media(max-width:500px) {
+  .mast { gap:15px; height:66px; font-size:13px; }
+  .mast nav { gap:12px; }
+  .mast .logo { width:35px; }
+  .profiles a { width:30px; }
+  .profiles svg { width:17px; }
+}
+@media(max-width:359px) {
+  .mast { gap:11px; font-size:12px; }
+  .mast nav { gap:10px; }
+  .profiles a { width:26px; }
+  .profiles svg { width:16px; }
+}
+
 /* Case study palettes and surface treatments. */
 [data-theme] {
   --pattern: none;
@@ -154,9 +215,6 @@
 }
 .arriving .project-cover { pointer-events: none; }
 @media (max-width: 760px) {
-  .site-header .header-socials { display: flex; }
-  .site-header .x-profile { display: flex; gap: 3px; min-height: 40px; }
-  .site-header { gap: 10px; }
   [data-theme] .case-top { padding-right: 0; }
   .case-top .project-mark { width: 105px; top: 0; translate: none; }
   [data-theme] .case-top .back-link { margin-bottom: 62px; }

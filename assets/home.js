@@ -3,16 +3,70 @@
   const stage = $('.landscape');
   const sky = $('.sky');
   const plane = $('.aircraft');
-  const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-  function localTime() { $('#local-time').textContent = clock.format(new Date()); }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const clock = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', second: '2-digit'
+  });
+  function localTime() {
+    const now = new Date();
+    const parts = Object.fromEntries(clock.formatToParts(now).map(p => [p.type,p.value]));
+    const time = $('#local-time');
+    const text = parts.hour + ':' + parts.minute + ' ' + parts.dayPeriod;
+    if (time.textContent !== text) {
+      time.textContent = text;
+      time.dateTime = now.toISOString();
+      $('#hour').setAttribute('transform', 'rotate(' + (parts.hour * 30 + parts.minute * .5) + ' 12 12)');
+      $('#minute').setAttribute('transform', 'rotate(' + parts.minute * 6 + ' 12 12)');
+    }
+    $('#second').setAttribute('transform', 'rotate(' + parts.second * 6 + ' 12 12)');
+  }
   localTime();
-  setInterval(localTime, 30000);
+  setInterval(localTime, 1000);
+
+  // Keep the clicked control still while the illustrations move to the new layout.
+  const projects = $('.projects');
+  const illustrations = [...projects.querySelectorAll('.poster')];
   $('.views').hidden = false;
   $('.views').addEventListener('click', event => {
     const choice = event.target.closest('button');
-    if (!choice) return;
-    $('.projects').classList.toggle('list', choice.dataset.layout === 'list');
+    if (!choice || choice.getAttribute('aria-pressed') === 'true') return;
+    const before = illustrations.map(el => el.getBoundingClientRect());
+    projects.classList.toggle('list', choice.dataset.layout === 'list');
     document.querySelectorAll('.views button').forEach(btn => btn.setAttribute('aria-pressed', btn === choice));
+    if (reduced.matches || !Element.prototype.animate) return;
+    const after = illustrations.map(el => el.getBoundingClientRect());
+    illustrations.forEach((el, i) => {
+      const a = before[i], b = after[i];
+      if (Math.min(a.top,b.top) > innerHeight) return;
+      const x = a.x - b.x, y = a.y - b.y;
+      el.animate([
+        { transform: `translate(${x}px,${y}px) scale(${a.width/b.width},${a.height/b.height})`, transformOrigin:'top left' },
+        { transform: 'none', transformOrigin:'top left' }
+      ], { duration: 310, easing:'cubic-bezier(.2,.78,.25,1)' });
+    });
+    projects.querySelectorAll('.description,.result-line,.chevron').forEach(el =>
+      el.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],
+        {duration:190, delay:100, fill:'backwards'}));
+  });
+
+  const theme = $('.theme');
+  const root = document.documentElement;
+  function themeLabel() {
+    const night = root.classList.contains('night');
+    theme.title = night ? 'Switch to daylight' : 'Switch to night';
+    theme.setAttribute('aria-label', theme.title);
+    $('meta[name="theme-color"]').content = night ? '#101216' : '#fafaf8';
+  }
+  themeLabel();
+  theme.addEventListener('click', () => {
+    const change = () => {
+      const night = root.classList.toggle('night');
+      try { localStorage.setItem('ap:night', night ? '1' : '0'); } catch { /* Storage is optional. */ }
+      themeLabel();
+      if (sky.getContext('2d')) landscape();
+    };
+    if (!reduced.matches && document.startViewTransition) document.startViewTransition(change);
+    else change();
   });
 
   // Only load third-party players when a visitor opens the corresponding story.
@@ -42,7 +96,7 @@
 
   if (!sky.getContext('2d')) return;
   const tau = Math.PI * 2;
-  let w, h, compact;
+  let w, h;
   const fit = canvas => {
     const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(3200000 / (w * h)));
     canvas.width = Math.round(w * dpr);
@@ -56,11 +110,11 @@
   function landscape() {
     w = stage.clientWidth;
     h = stage.clientHeight;
-    compact = matchMedia('(max-width:740px)').matches;
+    const night = root.classList.contains('night');
     const c = fit(sky);
-    const sx = w * (compact ? .79 : .805), sy = h * (compact ? .747 : .656);
+    const sx = w * .806, sy = h * .619;
     const s = Math.min(h, w * 1.23);
-    const lake = compact ? .855 : .81;
+    const lake = .81;
     let seed = 97651;
     function rand() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -81,13 +135,15 @@
       c.fill();
     }
     const glow = (x,y,r,colors) => stops(c.createRadialGradient(x,y,0,x,y,r), colors);
-    rect(stops(c.createLinearGradient(0,0,0,sy + h*.12),[
-      [0,'#0b172b'],[.31,'#223858'],[.55,'#5d6383'],[.71,'#bf7f7e'],[.88,'#ff9f64'],[1,'#ffcc80']
+    rect(stops(c.createLinearGradient(0,0,0,sy + h*.12), night ? [
+      [0,'#080f27'],[.31,'#172752'],[.55,'#33487c'],[.71,'#686497'],[.88,'#ca7990'],[1,'#ffa979']
+    ] : [
+      [0,'#528fbb'],[.36,'#82bbd4'],[.62,'#f2d7b6'],[.83,'#ffbd88'],[1,'#ffb579']
     ]),0,0,w,h);
-    circle(glow(sx,sy,s*.78,[[0,'#fff191'],[.18,'#ffaf51bb'],[.52,'#ff82451a'],[1,'#ff604000']]),sx,sy,s*.78);
+    if (!night) circle(glow(sx,sy,s*.78,[[0,'#fff191'],[.18,'#ffaf51bb'],[.52,'#ff82451a'],[1,'#ff604000']]),sx,sy,s*.78);
     for (let i=0; i<w*.18; i++) {
       const x=rand()*w, y=rand()*sy*.78;
-      c.globalAlpha = (.25+rand()*.72)*(1-y/sy);
+      c.globalAlpha = (.25+rand()*.72)*(1-y/sy)*(night?1:0);
       const size = rand()*.93+.3;
       circle('#fffce5',x,y,size);
       if (i%15===0) {
@@ -96,13 +152,49 @@
       }
     }
     c.globalAlpha = 1;
-    circle('#fff5bd',sx,sy,s*.111);
+    if (night) {
+      const mx=.845*w, my=.23*h, r=.078*s;
+      circle(glow(mx,my,r*4,[[0,'#a9cef370'],[1,'#9acdf300']]),mx,my,r*4);
+      c.fillStyle='#fff7dc';
+      c.beginPath();
+      c.arc(mx,my,r,0,Math.PI*1.5);
+      c.bezierCurveTo(mx-r*.27,my-r*.23,mx+r*.23,my+r*.27,mx+r,my);
+      c.fill();
+      const streak=c.createLinearGradient(.15*w,.085*h,.23*w,.23*h);
+      streak.addColorStop(0,'#eee0ff00');
+      streak.addColorStop(1,'#fbfaff');
+      c.strokeStyle=streak;
+      c.beginPath();
+      c.moveTo(.15*w,.085*h);
+      c.lineTo(.23*w,.23*h);
+      c.stroke();
+    } else {
+      circle('#fff9d6',sx,sy,s*.114);
+      // Layered cloud banks, shaded on their lower edges.
+      for (const [px, py, width] of [[.08,.32,.56],[.28,.41,.22],[.95,.26,.49],[.83,.39,.2],[.44,.19,.14]]) {
+        const x=px*w, y=py*h, a=width*s;
+        const paint=stops(c.createLinearGradient(0,y-a*.25,0,y),[
+          [0,'#fff9dc'],[.68,'#ffecd6'],[1,'#f5dbcf44']
+        ]);
+        c.save();
+        c.beginPath();
+        c.rect(0,0,w,y);
+        c.clip();
+        for(let j=-12;j<=12;j++) {
+          const size = (1-Math.abs(j)/13)*a*(.13+.15*rand());
+          circle(paint,x+j*a*.09,y+size*.12,size);
+        }
+        c.restore();
+      }
+    }
+    // Keep terrain silhouettes identical across daylight and night.
+    seed = 37639;
     // Long, broken bands of clouds catch the last light.
     for (let i=0; i<35; i++) {
       const x=rand()*w, y=sy*(.58 + rand()*.49);
       const a=s*(.06 + rand()*.33);
       const depth = Math.max(.05,(y/sy-.52)*1.4);
-      c.globalAlpha=depth*.74;
+      c.globalAlpha=depth*(night ? .74 : .52);
       c.fillStyle = y < sy*.8 ? '#f9ada0' : '#ffbf7a';
       c.beginPath();
       c.moveTo(x-a,y);
@@ -124,7 +216,7 @@
         const p=Math.min(.99999,x/w)*(points.length-1), index=Math.floor(p);
         const base=points[index]+(points[index+1]-points[index])*(p-index);
         noise=.88*noise + (rand()-.5)*roughness;
-        const y=h*(base + (compact ? (1-base)*.24 : 0)) + noise;
+        const y=h*base + noise*.56;
         contour.push([x,y]);
       }
       c.fillStyle=color;
@@ -145,21 +237,18 @@
         c.fill();
       }
     }
-    ridge([.63,.58,.67,.61,.69,.58,.65,.67,.73,.69,.74,.7,.61,.67], '#b66660',3);
-    ridge([.72,.68,.59,.64,.7,.72,.65,.72,.77,.74,.78,.76,.7,.69,.64], '#87505b',2.6);
-    ridge([.68,.58,.65,.63,.73,.77,.74,.78,.79,.81,.78,.75,.68], '#503d56',2.1,6);
-    rect(stops(c.createLinearGradient(0,h*lake,0,h),[[0,'#e48365'],[.32,'#805570'],[1,'#1c263b']]),0,h*lake,w,h);
+    ridge([.63,.58,.67,.61,.69,.58,.65,.67,.73,.69,.74,.7,.61,.67], night?'#905678':'#da876b',3);
+    ridge([.72,.68,.59,.64,.7,.72,.65,.72,.77,.74,.78,.76,.7,.69,.64], night?'#644a73':'#b7776a',2.6);
+    ridge([.68,.58,.65,.63,.73,.77,.74,.78,.79,.81,.78,.75,.68], night?'#373761':'#695c6c',2.1,4);
+    rect(stops(c.createLinearGradient(0,h*lake,0,h),night?[[0,'#ab87ab'],[.32,'#555582'],[1,'#1c263b']]:[[0,'#e48365'],[.32,'#805570'],[1,'#1c263b']]),0,h*lake,w,h);
     for (let i=0;i<680;i++) {
       const p=rand(), x=sx+(rand()-.5)*(.12+p*.5)*w;
       c.globalAlpha=rand()*.78;
-      rect(Math.abs(x-sx)<s*.087?'#ffe599':'#f99370',x,h*lake+h*p*.17,rand()*23+2,1.2);
+      rect(night?'#b3a3d4':Math.abs(x-sx)<s*.087?'#ffe599':'#f99370',x,h*lake+h*p*.17,rand()*23+2,1.2);
     }
     c.globalAlpha=1;
-    ridge([.54,.56,.63,.68,.67,.756,.741,.8,.84,.9,.94,.94,.91,.85,.77], '#2d304a',1.65,11);
-    ridge([.58,.62,.74,.72,.8,.797,.83,.864,.89,.93,1,1,.93,.906,.8], '#1a273c',1.1,15);
-    // Keep the near bank dark behind the lettering.
-    rect(stops(c.createLinearGradient(0,0,compact?0:w*.8,compact?h*.75:0),
-      [[0,'#091627ed'],[.32,'#0e1c32de'],[.6,'#141e36a1'],[.91,'#0d183000']]),0,0,w,h);
+    ridge([.54,.56,.63,.68,.67,.756,.741,.8,.84,.9,.94,.94,.91,.85,.77], night?'#2d304a':'#415267',1.65,7);
+    ridge([.58,.62,.74,.72,.8,.797,.83,.864,.89,.93,1,1,.93,.906,.8], night?'#1a273c':'#233e52',1.1,9);
     // Evergreen branches silhouetted along the near bank.
     function pine(x,y,z) {
       rect('#0b111c',x-z*.014,y-z,z*.028,z*1.06);
@@ -182,8 +271,8 @@
     for(let x=-8;x<=w+18;x+=2+rand()*8) {
       const p=Math.max(0,Math.min(9.99,10*x/w)), j=Math.floor(p);
       const top=bank[j]+(bank[j+1]-bank[j])*(p-j);
-      const z=(.022+rand()**2*.12)*s*(.42+Math.abs(x/w-.6)*1.65);
-      pine(x,(top+(compact?(1-top)*.24:0))*h+10,z);
+      const z=(.055+rand()**2*.20)*s*(.42+Math.abs(x/w-.6)*1.65);
+      pine(x,top*h+4,z);
     }
     // Subtle paper grain keeps the sky from banding.
     const grain=document.createElement('canvas');
@@ -191,26 +280,28 @@
     const g=grain.getContext('2d'), pixels=g.createImageData(144,144);
     for (let i=0;i<pixels.data.length;i+=4) {
       pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=rand()>.5?255:0;
-      pixels.data[i+3]=rand()*12;
+      pixels.data[i+3]=rand()*13;
     }
     g.putImageData(pixels,0,0);
     rect(c.createPattern(grain,'repeat'),0,0,w,h);
     rect(stops(c.createLinearGradient(0,.91*h,0,h),[[0,'#0b111c00'],[1,'#0b111c']]),0,h*.91,w,h*.09);
 
     c.save();
-    c.translate(w*(compact ? .6 : .74),h*(compact ? .61 : .42));
+    c.translate(w*.65,h*.35);
     const u=plane.offsetWidth/300;
     c.scale(u,u);
-    c.lineWidth=1.65;
-    c.setLineDash([6,8]);
+    c.lineWidth=2.75;
+    c.setLineDash([9,10]);
     c.lineCap='round';
-    const fade=c.createLinearGradient(compact ? -465 : (w < 860 ? -247 : -310),0,-140,0);
+    const fade=c.createLinearGradient(-1040,0,-140,0);
     fade.addColorStop(0,'#ffedd100');
+    fade.addColorStop(.55,'#fff8ddc9');
     fade.addColorStop(1,'#fff2ccda');
     c.strokeStyle=fade;
     c.beginPath();
-    c.moveTo(-480,compact?70:-95);
-    c.bezierCurveTo(-370,compact?80:-115,-295,84,-228,48);
+    c.moveTo(-1110,67);
+    c.bezierCurveTo(-920,115,-915,-59,-678,-48);
+    c.bezierCurveTo(-480,-43,-319,92,-228,48);
     c.bezierCurveTo(-156,9,-245,-54,-255,3);
     c.bezierCurveTo(-267,66,-157,29,-119,21);
     c.stroke();
