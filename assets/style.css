@@ -260,3 +260,5 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media(max-width:760px){.site-header .header-socials{display:flex}.site-header .x-profile{display:flex;gap:3px;min-height:40px}}
