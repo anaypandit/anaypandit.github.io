@@ -2,7 +2,7 @@
 
 I’m an ASMSA student in Arkansas. This portfolio brings together my work in software, robotics, and aerospace.
 
-[Live website](https://anaypandit.github.io/) · [LinkedIn](https://www.linkedin.com/in/anaypandit/) · [Roblox profile (@AYP0404)](https://www.roblox.com/users/1608117595/profile)
+[Live website](https://anaypandit.github.io/) · [LinkedIn](https://www.linkedin.com/in/anaypandit/) · [X/Twitter (@anay_pandit)](http://x.com/anay_pandit/)
 
 ## Projects
 
